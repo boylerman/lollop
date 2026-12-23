@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from './EffectComposer.js'; import { RenderPass } from './RenderPass.js'; import { UnrealBloomPass } from './UnrealBloomPass.js'; import { OutputPass } from './OutputPass.js'; import { ShaderPass } from './ShaderPass.js';
 import { Course, cx, cxd, clamp, lerp } from './course.js';
 import { Sim, pilot, FEVER, WINTER } from './sim.js'; import { plan } from './plan.js';
+import { Quality } from './quality.js';
 import { U, pal, patch } from './materials.js';
 import { Island, part, merge } from './island.js';
 import { Env } from './env.js'; import { Bird, Chick } from './bird.js'; import { Particles, Snow, Trail, Marker, Wisps, Gust, Storm, Stars } from './fx.js'; import { Sound } from './audio.js';
@@ -14,7 +15,7 @@ document.body.prepend(R.domElement); R.shadowMap.enabled = true; R.shadowMap.typ
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .3, 1700);
 const env = new Env(scene), bird = new Bird(scene), fx = new Particles(scene), snow = new Snow(scene), marker = new Marker(scene), wisps = new Wisps(scene), gust = new Gust(scene), storm = new Storm(scene), stars = new Stars(scene), snd = new Sound();
 const trails = [new Trail(scene, -1), new Trail(scene, 1)], world = new THREE.Group(); scene.add(world);
-const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: touch ? 2 : 4 }));
+const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .26, .7, .98);
 const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uV: { value: 0 }, uF: { value: 0 }, uT: { value: 0 }, uA: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uV,uF,uT,uA; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -27,8 +28,9 @@ const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexSh
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; bool bad(vec3 c){ return any(isnan(c))||any(isinf(c))||max(c.r,max(c.g,c.b))>60.; }
   void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; if(bad(c)){ vec2 p=3./vec2(textureSize(tDiffuse,0)); c=texture2D(tDiffuse,vUv+p).rgb; if(bad(c)) c=texture2D(tDiffuse,vUv-p).rgb; if(bad(c)) c=vec3(.5); } gl_FragColor=vec4(clamp(c,0.,6.),1.); }` });
 comp.addPass(new RenderPass(scene, cam)); comp.addPass(clean); comp.addPass(bloom); comp.addPass(new OutputPass()); comp.addPass(grade);
-let ratio = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75);
-if (touch) env.sun.shadow.mapSize.set(1024, 1024);
+// Phones have small, very dense screens, so they get more pixels per point; big tablets are held to a sensible total.
+const sharpest = Math.min(devicePixelRatio || 1, touch ? Math.min(2.6, Math.sqrt(3.4e6 / Math.max(innerWidth * innerHeight, 1))) : 1.75);
+const quality = new Quality(sharpest, Math.min(sharpest, touch ? 1.3 : .9)); let ratio = quality.r;
 function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; R.setPixelRatio(ratio); R.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uA.value = w / h; fx.px.value = snow.u.uPx.value = h * ratio * .9; }
 addEventListener('resize', size); size();
 
@@ -206,9 +208,9 @@ function frame(dt, draw = true) {
   if (state === 'over') G.overT += dt;
   if (draw) comp.render(dt);
 }
-let last = 0, slow = 0, count = 0;
+let last = 0;
 function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; const dt = clamp(ms / 1000, .001, .05); if (state === 'pause') { comp.render(dt); return; } frame(dt);
-  if (ms < 200 && T > 3) { slow += ms; if (++count === 90) { const a = slow / 90; if (a > 21 && ratio > .75) { ratio = Math.max(.75, ratio * .85); size(); } slow = count = 0; } } }
+  if (T > 3 && quality.tick(ms)) { ratio = quality.r; size(); } }
 reset(7); frame(1 / 60); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700);
 window.lollop = { get sim() { return sim; }, get state() { return state; }, frame, cam, isles, play, R, get ratio() { return ratio; }, get G() { return G; }, get flock() { return flock; } };
 if (auto) play(); requestAnimationFrame(loop);
