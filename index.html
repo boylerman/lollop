@@ -83849,8 +83849,10 @@ const BOOST = { secs: 1.2, burst: 22, push: 5 };
 // How closely the flight must match the slope: max slope that counts, and max angle between them (radians).
 const LANDING = { perfect: [-0.11, 0.39], good: [0.09, 0.72] };
 
-// Wind at the end of an island: slowest speed it will lift, metres/second² forwards and up, least and longest seconds.
-const GUST = { need: 14, push: 26, lift: 32, least: .22, secs: 2.4 };
+// Wind at the end of an island: slowest speed it will lift, flying speed it blows birds up to, metres/second² forwards and up, least and longest seconds.
+const GUST = { need: 16, speed: 50, push: 45, lift: 32, least: .22, secs: 3.6 };
+// Gliding between islands: gravity, how firmly the air may steer down, up, and up in the wind, and the height above the first crest to aim for.
+const CROSS = { g: 10, down: 40, up: 4, wind: 44, arrive: 13 };
 
 class Sim {
   constructor(course) { this.c = course; this.reset(); }
@@ -83862,7 +83864,18 @@ class Sim {
   }
   get speed() { return Math.hypot(this.vs, this.vy); }
   get overSea() { const c = this.c, i = c.at(this.s), I = c.island(i); return (i > 0 && this.s < I.start) || this.s > I.crestEnd - 26; }
-  g(hold) { return hold ? G_DIVE : this.overSea ? lerp(G_SEA, G_SOAR, clamp((this.vy - 10) / 20, 0, 1)) : G_SOAR; }
+  // The next island's first crest: how far off it is, and the height to cross it at.
+  _goal() { const c = this.c, i = c.at(this.s), N = c.island(this.s > c.island(i).start ? i + 1 : i); return { d: N.start - this.s, y: c.h(N.start) + CROSS.arrive }; }
+  // The climb rate that, from here, makes a gentle arc arriving exactly there.
+  _climb() { const { d, y } = this._goal(), T = Math.max(d, 1) / Math.max(this.vs * 0.98, 1); return (y - this.y) / T + CROSS.g * T / 2; }
+  // Between islands the air guides every launch, fast or slow, onto that arc: no sailing high over the first hills.
+  // It pushes down as firmly as needed, but only the end-of-island wind can lift a bird that is well short.
+  get crossing() { const c = this.c, i = c.at(this.s), I = c.island(i); return this.air > 0 && (this.gustT > 0 || this.s > I.crestEnd || (i > 0 && this.s < I.start)); }
+  g(hold) {
+    if (hold || !this.crossing) return this._g(hold);
+    return this._goal().d < 22 ? CROSS.g : CROSS.g - clamp((this._climb() - this.vy) * 4, -CROSS.down, this.gustT > 0 ? CROSS.wind : CROSS.up);
+  }
+  _g(hold) { return hold ? G_DIVE : this.overSea ? lerp(G_SEA, G_SOAR, clamp((this.vy - 10) / 20, 0, 1)) : G_SOAR; }
   frostSpeed() { return WINTER.speed(this.isle); }
   static judge(vs, vy, m) {
     const dev = Math.atan(m) - Math.atan2(vy, vs);
@@ -83882,26 +83895,22 @@ class Sim {
     return null;
   }
   shove(v) { const k = (this.speed + v) / Math.max(this.speed, 1); this.vs *= k; this.vy *= k; }
-  // Would simply gliding from here clear the first crest of the next island?
-  clears() {
-    const c = this.c, i = c.at(this.s), N = c.island(this.s > c.island(i).start ? i + 1 : i), top = c.h(N.start) + 1.5; let { s, y, vs, vy } = this; const dt = 1 / 30;
-    while (s < N.start) { vy -= lerp(G_SEA, G_SOAR, clamp((vy - 10) / 20, 0, 1)) * dt; vs *= 1 - 0.02 * dt; s += vs * dt; y += vy * dt; if (y < 0) return false; }
-    return y >= top;
-  }
-  // The updraft on the last ramp lifts every bird that arrives with some speed and lets go, and carries on until the
+  // Would simply gliding from here reach the next island?
+  clears() { return this.vy > this._climb() - 1; }
+  // The updraft on the last ramp lifts every bird that arrives with some speed and lets go, rolling or flying, and carries on until the
   // crossing is safe. Diving through it, or crawling into it, still meets the whale.
   _gust(dt, hold) {
     this.free = hold ? 0 : this.free + dt;
     if (this.gustT > 0) {
-      this.gustT -= dt; if (this.ground) { this.gustT = 0; return; }
-      if (hold) return; // diving spills the wind, but letting go catches it again
-      this.vs += GUST.push * dt; this.vy += GUST.lift * dt; this.gn = (this.gn || 0) + 1;
-      if (this.gn % 8 === 0 && this.gustT < GUST.secs - GUST.least && this.clears()) this.gustT = 0;
+      this.gustT -= dt; if (hold) return; // diving spills the wind, but letting go catches it again
+      this.vs += clamp((GUST.speed - this.vs) * 2.5, 3, GUST.push) * dt; // slow birds need the help, fast ones only feel a nudge
+      if (this.air === 0) this.vy += GUST.lift * dt; this.gn = (this.gn || 0) + 1;
+      if (this.gn % 8 === 0 && this.gustT < GUST.secs - GUST.least && !this.ground && this.s > this.c.island(this.gustI).crestEnd && this.clears()) this.gustT = 0;
       return;
     }
     const i = this.c.at(this.s), I = this.c.island(i);
-    if (this.gustI === i || this.ground || this.s < I.crestEnd - 32 || this.s > I.crestEnd + 34) return;
-    if (!hold && this.speed > GUST.need && this.vy > 0) { this.gustI = i; this.gustT = GUST.secs; this.ev.push({ t: 'gust' }); }
+    if (this.gustI === i || this.s < I.crestEnd - 32 || this.s > I.crestEnd + (this.ground ? 0 : 34)) return;
+    if (!hold && this.speed > GUST.need) { this.gustI = i; this.gustT = GUST.secs; this.ev.push({ t: 'gust' }); }
   }
   step(dt, hold, steer = 0) {
     if (this.dead) return;
@@ -83977,7 +83986,7 @@ function pilot(sim, sloppy = 0) {
   const p = sim.predict(); return !!p && p.q !== 'rough' && sim.vy < 14 - sloppy && (p.q === 'perfect' || sloppy > 0);
 }
 
-return { G_SOAR, WINTER, BOOST, LANDING, GUST, Sim, pilot };
+return { G_SOAR, WINTER, BOOST, LANDING, GUST, CROSS, Sim, pilot };
 })();
 // ---- plan
 const $plan = (() => {
