@@ -32,7 +32,7 @@ export class Sound {
   berry(n) { const t = this.now(); this.kal(PENT[n % 10] + 12, t, .5); }
   perfect(n) { const t = this.now(); [0, 2, 4].forEach((k, i) => this.kal(PENT[Math.min(9, k + Math.min(n, 5))], t + i * .055, .5)); this.hiss(t, .4, .3, 600, 4200); }
   // The bird's own voice: little sliding whistles, more of them the better it is doing.
-  cheer(level) { const t = this.now() + .03, n = Math.min(1 + level, 5), key = 1 + Math.random() * .1; for (let i = 0; i < n; i++) { const f = (1150 + i * 210) * key, last = i === n - 1 && level > 0, len = last ? .2 : .085, at = t + i * .1; this.tone(f, at, len, .26, 'triangle', this.sfx, last ? 1.75 : 1.4); this.tone(f * 2, at, len * .7, .06, 'sine', this.sfx, 1.5); }
+  cheer(level) { const t = this.now() + .03, n = Math.min(1 + level, 5), key = (this.voice || 1) * (1 + Math.random() * .1); for (let i = 0; i < n; i++) { const f = (1150 + i * 210) * key, last = i === n - 1 && level > 0, len = last ? .2 : .085, at = t + i * .1; this.tone(f, at, len, .26, 'triangle', this.sfx, last ? 1.75 : 1.4); this.tone(f * 2, at, len * .7, .06, 'sine', this.sfx, 1.5); }
     if (level > 1) { const a = t + n * .1 + .12; this.tone(2500 * key, a, .16, .17, 'triangle', this.sfx, .72); this.tone(2100 * key, a + .13, .22, .17, 'triangle', this.sfx, 1.5); } }
   peeps(n) { const t = this.now(); for (let i = 0; i < Math.min(n, 5); i++) this.tone(2300 + Math.random() * 900, t + .34 + i * .07 + Math.random() * .05, .07, .07, 'triangle', this.sfx, 1.35); }
   boost() { const t = this.now(); this.hiss(t, .9, .6, 350, 5200); this.tone(220, t, .6, .25, 'triangle', this.sfx, 3.5); [74, 78, 81, 86].forEach((m, i) => this.kal(m, t + i * .05, .4)); }

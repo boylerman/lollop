@@ -34,45 +34,95 @@ function wingGeo(a, b, k = 1) { // outward along +x
   [[1.5, .30], [1.36, .02], [1.14, -.26], [.9, -.52]].forEach(([l, z], i) => p.push(part(ball(.5, 14, 10), i % 2 ? b : a, { p: [.42 + l * .42, -.02 * i, -z * .75 + .02], r: [0, z * .55 - .05, 0], s: [l, .2, .62] })));
   const g = merge(p); g.scale(k, k, k); return g;
 }
+function flipperGeo(a, b) { // penguin: one long smooth paddle, pale underneath
+  return merge([part(ball(.4), a, { p: [.22, 0, 0], s: [1.1, .5, 1.1] }), part(ball(.5, 24, 14), a, { p: [.95, 0, .1], s: [2, .24, .95], r: [0, -.12, 0] }), part(ball(.5, 24, 14), b, { p: [.93, -.05, .1], s: [1.8, .2, .8], r: [0, -.12, 0] })]);
+}
+function pawGeo(a, b, c) { // platypus: a short furry arm and a big webbed paw to paddle the air with
+  const p = [part(ball(.42), a, { p: [.42, 0, 0], s: [1.9, .7, .95] }), part(ball(.5, 24, 12), c, { p: [1.42, 0, .02], s: [1.5, .13, 1.75] })];
+  for (const k of [-2, -1, 0, 1, 2]) p.push(part(ball(.13, 12, 8), b, { p: [1.5 + Math.cos(k * .42) * .32, .02, Math.sin(k * .42) * .72], s: [4, .85, .95], r: [0, -k * .42, 0] }));
+  return merge(p);
+}
+// Who can fly. They all handle exactly alike; only looks and voice differ.
+export const CAST = [
+  { id: 'lollop', name: 'Lollop', kind: 'the bird', line: 'Brave, round and very fast downhill', feather: '#ff7350', voice: 1, scarf: ['#2ec4b6', '#fff3dc'] },
+  { id: 'pebble', name: 'Pebble', kind: 'the penguin', line: 'Always wanted to fly. Now look!', feather: '#46659c', voice: .8, scarf: ['#ffc93c', '#fff6e2'] },
+  { id: 'puddle', name: 'Puddle', kind: 'the platypus', line: 'Not sure what he is. Loving it', feather: '#a8703f', voice: .62, scarf: ['#8e6bd8', '#ffe7b8'] },
+];
+const BUILD = {
+  lollop(o) {
+    const A = new THREE.Color('#ff7350'), B = new THREE.Color('#fff0d8'), D = new THREE.Color('#e8503f'), beak = mat('#ffb32c', { roughness: .4 });
+    o.b.add(furry(furGeo(1.05, [1, .94, 1.08], (v, c) => c.copy(A).lerp(D, clamp(v.z * .5 + v.y * .3, 0, .6)).lerp(B, clamp((-v.y * 1.2 - v.z * .55 - .18) * 4, 0, 1))), .17, 16, 27));
+    const H = o.headAt(1.02, -.42);
+    H.add(furry(furGeo(.78, [1.04, .95, 1], (v, c) => { const f = Math.hypot(Math.abs(v.x) - .34, v.y + .08) - .46; c.copy(A).lerp(D, clamp(v.y * .5, 0, .4)).lerp(B, v.z < 0 ? clamp(-f * 7, 0, 1) : 0); }), .12, 13, 23));
+    o.face(.34, .06, -.76, .57, -.2, -.64);
+    add(H, new THREE.ConeGeometry(.17, .36, 14).rotateX(-Math.PI / 2), beak, [0, -.1, -.98], [1.2, .8, 1]);
+    goggles(H, .3, '#d99a3a', '#7a4a35', '#7fe0f0', '#2fa8c8');
+    o.crest.position.set(0, .74, .05);
+    [[0, .62, 0], [-.17, .46, .3], [.17, .46, -.3]].forEach(([x, l, r]) => add(o.crest, ball(.3, 14, 10).translate(0, .26, 0), mat('#ffd23f'), [x * .5, 0, 0], [.42, l * 2.1, .42], [.35, 0, r]));
+    [-1, 0, 1].forEach(k => add(o.tail, ball(.3, 14, 10).translate(0, 0, .28), mat(k ? '#ffc24a' : '#e8503f'), [k * .12, 0, 0], [.75, .3, 1.7], [.35, k * .42, 0]));
+    return { wing: wingGeo('#e8503f', '#ffc24a'), foot: beak };
+  },
+  pebble(o) {
+    const A = new THREE.Color('#46659c'), D = new THREE.Color('#2f4676'), B = new THREE.Color('#fffaf0'), beak = mat('#ff9a3c', { roughness: .4 });
+    o.b.add(furry(furGeo(1.05, [.98, 1, 1.02], (v, c) => { const f = Math.hypot(v.x * 1.02, (v.y + .22) * .82) - .74; c.copy(A).lerp(D, clamp(v.z * .6 + v.y * .3, 0, 1)).lerp(B, v.z < .1 ? clamp(-f * 7, 0, 1) : 0); }), .11, 13, 30));
+    const H = o.headAt(1.06, -.34);
+    H.add(furry(furGeo(.78, [1.04, .97, 1], (v, c) => { const f = Math.hypot((Math.abs(v.x) - .33) * .95, v.y + .16) - .45; c.copy(A).lerp(D, clamp(v.z * .6 + .2, 0, 1)).lerp(B, v.z < 0 ? clamp(-f * 8, 0, 1) : 0); }), .09, 11, 27));
+    o.face(.33, .02, -.76, .56, -.24, -.63);
+    add(H, new THREE.ConeGeometry(.16, .34, 14).rotateX(-Math.PI / 2), beak, [0, -.13, -.95], [1.25, .75, 1], [.12, 0, 0]);
+    // a knitted bobble hat, because winter
+    const red = mat('#ef5d6c', { roughness: 1 }), cream = mat('#fff3dc', { roughness: 1 }), hat = new THREE.Group(); hat.position.set(0, .2, .04); hat.rotation.x = .2; H.add(hat);
+    add(hat, new THREE.SphereGeometry(.9, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), red, [0, .06, 0], [1, .86, 1]);
+    add(hat, new THREE.TorusGeometry(.86, .13, 12, 48).rotateX(Math.PI / 2), cream, [0, .1, 0], [1, 1.25, 1]);
+    for (const [y, r] of [[.42, .8], [.6, .64]]) add(hat, new THREE.TorusGeometry(r, .045, 8, 44).rotateX(Math.PI / 2), cream, [0, y, 0]);
+    o.crest.position.set(0, 1.0, .2); o.crest.add(furry(furGeo(.2, [1, 1, 1], (v, c) => c.set('#fff8ea')).translate(0, .16, 0), .12, 9, 12));
+    add(o.tail, ball(.3, 14, 10).translate(0, 0, .2), mat('#2f4676'), [0, -.25, -.05], [1.15, .4, 1.5], [.1, 0, 0]);
+    return { wing: flipperGeo('#3a5688', '#dfe9f6'), foot: beak };
+  },
+  puddle(o) {
+    const A = new THREE.Color('#a8703f'), D = new THREE.Color('#7d4d2c'), B = new THREE.Color('#f2d3a0'), bill = mat('#4f7396', { roughness: .38 }), lip = mat('#f0a48e', { roughness: .5 }), dark = mat('#33506e', { roughness: .5 });
+    o.b.add(furry(furGeo(1.05, [1.04, .9, 1.09], (v, c) => c.copy(A).lerp(D, clamp(v.z * .5 + v.y * .45, 0, .9)).lerp(B, clamp((-v.y * 1.2 - v.z * .5 - .2) * 4, 0, 1))), .15, 16, 29));
+    const H = o.headAt(.96, -.5);
+    H.add(furry(furGeo(.78, [1.08, .9, 1], (v, c) => { const f = Math.hypot(Math.abs(v.x) - .4, v.y - .24) - .27; c.copy(A).lerp(D, clamp(v.y * .6 + v.z * .3, 0, .8)).lerp(B, v.z < 0 ? clamp(-f * 8, 0, 1) * .85 : 0); }), .11, 13, 25));
+    o.face(.36, .2, -.72, .67, -.06, -.55);
+    // the famous bill: broad, flat and always slightly smiling
+    add(H, ball(.5, 32, 18), lip, [0, -.31, -.98], [1.02, .17, .92], [.1, 0, 0]);
+    add(H, ball(.5, 32, 18), bill, [0, -.23, -1.02], [1.2, .22, 1.08], [.1, 0, 0]); add(H, ball(.3, 20, 12), bill, [0, -.17, -.74], [1.2, .5, .55], [.5, 0, 0]);
+    for (const x of [-1, 1]) add(H, ball(.045, 10, 8), dark, [x * .13, -.125, -1.2], [1, .6, 1.3]);
+    goggles(H, .33, '#ffd23f', '#e8863a', '#c9b2ff', '#7a5be0');
+    o.crest.position.set(0, .68, .1);
+    [[0, .42, 0], [-.1, .32, .4], [.1, .32, -.4]].forEach(([x, l, r]) => add(o.crest, ball(.26, 12, 10).translate(0, .22, 0), mat('#7d4d2c', { roughness: 1 }), [x, 0, 0], [.32, l * 2.2, .32], [.3, 0, r]));
+    const T1 = new THREE.Color('#8a5733'), T2 = new THREE.Color('#6b4025'); // a flat, criss-cross paddle of a tail
+    add(o.tail, furGeo(.5, [1.35, .26, 2.1], (v, c) => { const g = k => Math.abs(((k * 2.2) % 1 + 1) % 1 - .5) < .1; c.copy(g(v.x / 1.35 + v.z / 2.1 * 1.5) || g(v.x / 1.35 - v.z / 2.1 * 1.5) ? T2 : T1); }).translate(0, 0, .85), vmat(), [0, -.16, -.1]);
+    return { wing: pawGeo('#a8703f', '#33506e', '#5f88ad'), foot: bill, web: 1 };
+  },
+};
+function goggles(H, y, rim, band, lens, glow) { // pushed up on the forehead, strap round the back
+  const brass = mat(rim, { metalness: .5, roughness: .3 }), strap = mat(band), glass = mat(lens, { roughness: .08, metalness: .2, emissive: glow, emissiveIntensity: .25 });
+  const gg = new THREE.Group(); gg.position.set(0, y, 0); gg.rotation.x = .38; H.add(gg);
+  add(gg, new THREE.TorusGeometry(.8, .085, 10, 48).rotateX(Math.PI / 2), strap, [0, 0, 0], [1.02, 1.6, 1]);
+  for (const x of [-1, 1]) { add(gg, new THREE.TorusGeometry(.22, .07, 10, 24), brass, [x * .27, .02, -.84], [1, 1, 1], [0, x * .25, 0]); add(gg, ball(.2), glass, [x * .27, .02, -.82], [1, 1, .4], [0, x * .25, 0]); }
+}
 export class Bird {
-  constructor(scene) {
+  constructor(scene, who = 'lollop') {
+    this.who = CAST.find(c => c.id === who) || CAST[0];
     this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; scene.add(this.g); this.b = new THREE.Group(); this.g.add(this.b);
-    const A = new THREE.Color('#ff7350'), B = new THREE.Color('#fff0d8'), D = new THREE.Color('#e8503f');
-    this.b.add(furry(furGeo(1.05, [1, .94, 1.08], (v, o) => o.copy(A).lerp(D, clamp(v.z * .5 + v.y * .3, 0, .6)).lerp(B, clamp((-v.y * 1.2 - v.z * .55 - .18) * 4, 0, 1))), .17, 16, 27));
-    const H = this.head = new THREE.Group(); H.position.set(0, 1.02, -.42); this.b.add(H);
-    H.add(furry(furGeo(.78, [1.04, .95, 1], (v, o) => { const f = Math.hypot(Math.abs(v.x) - .34, v.y + .08) - .46; o.copy(A).lerp(D, clamp(v.y * .5, 0, .4)).lerp(B, v.z < 0 ? clamp(-f * 7, 0, 1) : 0); }), .12, 13, 23));
-    const ink = mat('#2a1d2e', { roughness: .15 }), white = mat('#ffffff', { roughness: .2, emissive: '#ffffff', emissiveIntensity: .4 }), beak = mat('#ffb32c', { roughness: .4 }), pink = mat('#ff8f9c', { roughness: 1 });
-    this.eyes = [];
-    for (const x of [-1, 1]) {
-      const e = new THREE.Group(); e.position.set(x * .34, .06, -.76); H.add(e); this.eyes.push(e);
-      add(e, ball(.18), ink, [0, 0, 0], [1, 1.25, .6]); add(e, ball(.065), white, [-.05, .09, -.1]); add(e, ball(.032), white, [.06, -.07, -.1]);
-      add(H, ball(.15), pink, [x * .57, -.2, -.64], [1.1, .7, .5]);
-    }
-    add(H, new THREE.ConeGeometry(.17, .36, 14).rotateX(-Math.PI / 2), beak, [0, -.1, -.98], [1.2, .8, 1]); 
-    // goggles pushed up on the forehead, strap round the back
-    const brass = mat('#d99a3a', { metalness: .5, roughness: .3 }), strap = mat('#7a4a35'), glass = mat('#7fe0f0', { roughness: .08, metalness: .2, emissive: '#2fa8c8', emissiveIntensity: .25 });
-    const gg = new THREE.Group(); gg.position.set(0, .3, 0); gg.rotation.x = .38; H.add(gg);
-    add(gg, new THREE.TorusGeometry(.8, .085, 10, 48).rotateX(Math.PI / 2), strap, [0, 0, 0], [1.02, 1.6, 1]);
-    for (const x of [-1, 1]) { add(gg, new THREE.TorusGeometry(.22, .07, 10, 24), brass, [x * .27, .02, -.84], [1, 1, 1], [0, x * .25, 0]); add(gg, ball(.2), glass, [x * .27, .02, -.82], [1, 1, .4], [0, x * .25, 0]); }
-    // crest
-    this.crest = new THREE.Group(); this.crest.position.set(0, .74, .05); H.add(this.crest);
-    [[0, .62, 0], [-.17, .46, .3], [.17, .46, -.3]].forEach(([x, l, r]) => add(this.crest, ball(.3, 14, 10).translate(0, .26, 0), mat('#ffd23f'), [x * .5, 0, 0], [.42, l * 2.1, .42], [.35, 0, r]));
-    // wings, tail, feet
-    const wg = wingGeo('#e8503f', '#ffc24a'), wm = vmat(); this.w = [];
-    for (const x of [1, -1]) { const s = new THREE.Group(); s.scale.x = x; s.position.set(x * .8, .22, 0); const w = new THREE.Mesh(wg, wm); w.castShadow = true; w.rotation.order = 'YZX'; s.add(w); this.b.add(s); this.w.push(w); }
+    this.head = new THREE.Group(); this.b.add(this.head); this.crest = new THREE.Group(); this.head.add(this.crest); this.eyes = [];
     this.tail = new THREE.Group(); this.tail.position.set(0, .1, .95); this.b.add(this.tail);
-    [-1, 0, 1].forEach(k => add(this.tail, ball(.3, 14, 10).translate(0, 0, .28), mat(k ? '#ffc24a' : '#e8503f'), [k * .12, 0, 0], [.75, .3, 1.7], [.35, k * .42, 0]));
+    const { wing, foot: beak, web } = BUILD[this.who.id](this);
+    const wm = vmat(); this.w = [];
+    for (const x of [1, -1]) { const s = new THREE.Group(); s.scale.x = x; s.position.set(x * .8, .22, 0); const w = new THREE.Mesh(wing, wm); w.castShadow = true; w.rotation.order = 'YZX'; s.add(w); this.b.add(s); this.w.push(w); }
     this.legs = [-1, 1].map(x => { const h = new THREE.Group(); h.position.set(x * .42, -.78, .08); this.b.add(h);
       const shin = add(h, new THREE.CylinderGeometry(.1, .12, 1, 10).translate(0, -.5, 0), beak), foot = new THREE.Group(); h.add(foot);
       for (const k of [-1, 0, 1]) add(foot, ball(.17, 12, 8), beak, [k * .15, 0, -.2], [.8, .6, 2.1], [0, -k * .45, 0]); add(foot, ball(.16, 12, 8), beak, [0, .02, .06]);
+      if (web) add(foot, ball(.3, 16, 8), beak, [0, -.01, -.24], [1.15, .2, 1.05]);
       return { h, shin, foot }; });
     this.run = 0; this.ph = 0; this.steps = 0;
     // scarf
-    const wool = mat('#2ec4b6', { roughness: 1 }), wool2 = mat('#fff3dc', { roughness: 1 });
+    const [W1, W2] = this.who.scarf, wool = mat(W1, { roughness: 1 }), wool2 = mat(W2, { roughness: 1 });
     add(this.b, new THREE.TorusGeometry(.8, .25, 14, 40).rotateX(Math.PI / 2), wool, [0, .52, -.22], [1.06, 1, 1.04], [-.32, 0, 0]);
     add(this.b, ball(.3), wool2, [.3, .66, .66]);
     this.scarves = [0, 1].map(k => {
-      const N = 15, g = new THREE.BufferGeometry(), idx = [], col = []; const a = new THREE.Color('#2ec4b6'), b = new THREE.Color('#fff3dc');
+      const N = 15, g = new THREE.BufferGeometry(), idx = [], col = []; const a = new THREE.Color(W1), b = new THREE.Color(W2);
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); // duplicated rows give crisp stripes
       for (let i = 0; i < N; i++) for (let d = 0; d < 2; d++) { const c = ((d ? i : i - 1) % 3 === 1) ? b : a; col.push(c.r, c.g, c.b, c.r, c.g, c.b); }
       for (let i = 0; i < N - 1; i++) { const q = i * 4 + 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
@@ -82,6 +132,16 @@ export class Bird {
     });
     this.sq = 0; this.sv = 0; this.pitch = 0; this.roll = 0; this.yaw = 0; this.sweep = 0; this.flap = 0; this.spinT = 0; this.flapT = 0; this.blink = 2; this.cold = 0;
   }
+  headAt(y, z) { this.head.position.set(0, y, z); return this.head; }
+  face(x, y, z, cx, cy, cz) { // big shiny eyes and rosy cheeks
+    const H = this.head, ink = mat('#2a1d2e', { roughness: .15 }), white = mat('#ffffff', { roughness: .2, emissive: '#ffffff', emissiveIntensity: .4 }), pink = mat('#ff8f9c', { roughness: 1 });
+    for (const k of [-1, 1]) {
+      const e = new THREE.Group(); e.position.set(k * x, y, z); H.add(e); this.eyes.push(e);
+      add(e, ball(.18), ink, [0, 0, 0], [1, 1.25, .6]); add(e, ball(.065), white, [-.05, .09, -.1]); add(e, ball(.032), white, [.06, -.07, -.1]);
+      add(H, ball(.15), pink, [k * cx, cy, cz], [1.1, .7, .5]);
+    }
+  }
+  free() { for (const r of [this.g, ...this.scarves.map(q => q.m)]) { r.removeFromParent(); r.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); } }
   squash(v) { this.sv -= v; }
   trick() { if (this.spinT <= 0) this.spinT = 1; }
   update(dt, t, st) { // st: s,y,u,vs,vy,vu,ground,hold,slope,course,cold,menu
