@@ -31,12 +31,27 @@ button{font:inherit;cursor:pointer;border:0;color:#4b2340;background:#ffd43b;fon
 .t{display:none}@media(pointer:coarse){.t{display:block}.k{display:none}}.keys p{margin:10px 0}
 @media(max-height:480px){h1{font-size:76px}.lead{display:none}#menu button{margin-top:18px;font-size:22px;padding:11px 32px 13px}.keys{margin-top:12px;font-size:14px}.keys p{margin:5px 0}#over h2{font-size:38px}#res{font-size:16px;margin:6px 0 12px}#res b{font-size:36px}#tip{font-size:16px;padding:8px 18px}#banner{font-size:36px}#score{font-size:32px}#sub{top:52px}}
 @media(prefers-reduced-motion:reduce){h1 span,#chase.warn,#boost.on{animation:none}}
+.by{font-size:clamp(19px,2.3vw,33px);font-weight:900;margin:clamp(12px,1.6vw,24px) 0 0 .25em;color:#fff8ea;text-shadow:0 2px 0 #d8443a,0 4px 14px rgba(80,25,60,.5)}.lead{margin-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}button.alt{font-size:19px;padding:13px 24px 14px 14px;background:#fff8ea;box-shadow:0 6px 0 #d9b8a0,0 14px 26px rgba(70,30,70,.35);display:flex;align-items:center;gap:10px}button.alt svg{width:34px;height:34px;margin:-4px 0}
+button.alt:hover{box-shadow:0 8px 0 #d9b8a0,0 16px 28px rgba(70,30,70,.35)}button.alt:active{box-shadow:0 2px 0 #d9b8a0}
+#pick h2{font-size:clamp(34px,5vw,68px);line-height:1;margin:0 0 .4em;letter-spacing:-.03em;color:#fff8ea;text-shadow:0 3px 0 #ff7350,0 6px 0 #d8443a,0 12px 22px rgba(80,25,60,.4)}
+#cast{display:flex;gap:14px;margin-bottom:28px}#cast button{width:clamp(118px,11.4vw,160px);padding:16px 6px 15px;border-radius:26px;font-size:21px;line-height:1.15;background:rgba(255,248,234,.86);box-shadow:0 6px 0 rgba(150,105,120,.75),0 14px 26px rgba(70,30,70,.3);text-align:center}
+#cast svg{display:block;width:84px;height:84px;margin:0 auto 8px}#cast small{display:block;font-size:14px;font-weight:700;margin-top:2px}
+#cast button[aria-checked=true]{background:#ffd43b;box-shadow:0 6px 0 #dc9320,0 0 0 5px #fff,0 14px 30px rgba(70,30,70,.4)}#who{font-size:clamp(17px,1.7vw,22px);font-weight:800;margin:0 0 20px;text-shadow:0 1px 0 rgba(60,30,80,.4),0 2px 14px rgba(40,20,70,.65)}
+@media(max-width:700px) and (min-height:600px){#menu{padding-top:calc(18px + var(--t));padding-bottom:calc(10vh + var(--b))}#menu .by{margin:8px 0 auto .25em}#menu h1{font-size:min(23vw,104px)}#menu .row{gap:12px}#menu .keys{margin-top:20px}#menu button.alt{font-size:17px}}
+@media(max-width:700px){#cast{gap:10px;width:100%;margin-bottom:20px}#cast button{flex:1;width:auto;min-width:0;padding:12px 4px;font-size:17px;border-radius:20px}#cast svg{width:58px;height:58px}#cast small{font-size:12px}}
+@media(max-height:480px){.by{margin-top:8px;font-size:17px}#cast svg{width:52px;height:52px}#cast{margin-bottom:14px}#cast button{padding:9px 8px;width:130px;font-size:17px}#who{margin-bottom:12px;font-size:15px}#pick h2{font-size:32px}#menu button.alt{font-size:16px;padding:9px 18px 10px 10px}}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="f-lollop" viewBox="-20 -20 40 40"><circle r="17" fill="#ff7350"/><ellipse cx="5" cy="1" rx="9" ry="10" fill="#fff0d8"/><circle cx="7" cy="-2" r="3" fill="#2a1d2e"/><circle cx="8" cy="-3" r="1" fill="#fff"/><path d="M13 0l8 3-8 3z" fill="#ffb32c"/><path d="M-14 10q14 9 28 0" stroke="#2ec4b6" stroke-width="5" fill="none"/></symbol>
+<symbol id="f-pebble" viewBox="-20 -20 40 40"><circle r="17" fill="#46659c"/><ellipse cx="6" cy="3" rx="9" ry="9" fill="#fffaf0"/><circle cx="8" cy="0" r="3" fill="#2a1d2e"/><circle cx="9" cy="-1" r="1" fill="#fff"/><path d="M13 2l8 3-8 3z" fill="#ff9a3c"/><path d="M-15-7a16 13 0 0 1 30 0z" fill="#ef5d6c"/><path d="M-15-7h30" stroke="#fff3dc" stroke-width="4" stroke-linecap="round"/><circle cx="-2" cy="-18" r="3.6" fill="#fff8ea" transform="translate(0 2)"/><path d="M-14 11q14 9 28 0" stroke="#ffc93c" stroke-width="5" fill="none"/></symbol>
+<symbol id="f-puddle" viewBox="-20 -20 40 40"><circle r="17" fill="#a8703f"/><circle cx="5" cy="-3" r="6.5" fill="#f2d3a0"/><circle cx="6" cy="-3" r="3" fill="#2a1d2e"/><circle cx="7" cy="-4" r="1" fill="#fff"/><path d="M6 8q8 3 13 0" stroke="#f0a48e" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="12.500" cy="5" rx="7.500" ry="3" fill="#4f7396"/><path d="M-15-8q14-8 27-2" stroke="#e8863a" stroke-width="3" fill="none"/><circle cx="6" cy="-12" r="3.400" fill="#c9b2ff" stroke="#ffd23f" stroke-width="2"/><path d="M-14 11q14 9 28 0" stroke="#8e6bd8" stroke-width="5" fill="none"/></symbol></defs></svg>
 <div class="hud off" id="hud"><div id="score">0</div><div id="sub"></div>
-<div id="chase"><div id="cold"></div><svg id="flake" viewBox="-20 -20 40 40"><circle r="18" fill="#7fb8ea"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5"/></g></svg><svg id="birdy" viewBox="-20 -20 40 40"><circle r="17" fill="#ff7350"/><ellipse cx="5" cy="1" rx="9" ry="10" fill="#fff0d8"/><circle cx="7" cy="-2" r="3" fill="#2a1d2e"/><path d="M13 0l8 3-8 3z" fill="#ffb32c"/><path d="M-14 10q14 9 28 0" stroke="#2ec4b6" stroke-width="5" fill="none"/></svg></div>
+<div id="chase"><div id="cold"></div><svg id="flake" viewBox="-20 -20 40 40"><circle r="18" fill="#7fb8ea"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5"/></g></svg><svg id="birdy" viewBox="-20 -20 40 40"><use href="#f-lollop" x="-20" y="-20" width="40" height="40"/></svg></div>
 <div id="streak"><div id="dots"><i></i><i></i><i></i></div><div id="boost" class="off"><div id="bnow"></div><div id="btot"></div></div></div><button id="lookb">Look back</button><div id="pops"></div><div id="banner"></div><div id="tip" class="off"></div></div>
-<div class="scr" id="menu"><h1><span>L</span><span>o</span><span>l</span><span>l</span><span>o</span><span>p</span></h1><div class="lead">A small round bird, a long warm scarf, and winter right behind. Slide down, soar up, stay ahead.</div><button id="go">Play</button><div class="keys"><p class="k"><kbd>Space</kbd> or hold click: dive</p><p class="t">Hold anywhere to dive, let go to soar</p><p class="k"><kbd>Shift</kbd> look back at winter</p><p>3 smooth landings in a row: boost, until a bad one</p><p id="best"></p></div></div>
-<div class="scr off" id="over"><h2>Winter caught up</h2><div id="res"></div><button id="again">Fly again</button></div>
+<div class="scr" id="menu"><h1><span>L</span><span>o</span><span>l</span><span>l</span><span>o</span><span>p</span></h1><div class="by">by Kent Boyle</div><div class="lead">A small round hero, a long warm scarf, and winter right behind. Slide down, soar up, stay ahead.</div><div class="row"><button id="go">Play</button><button class="alt choose"><svg viewBox="-20 -20 40 40"><use href="#f-lollop" x="-20" y="-20" width="40" height="40"/></svg>Choose character</button></div><div class="keys"><p class="k"><kbd>Space</kbd> or hold click: dive</p><p class="t">Hold anywhere to dive, let go to soar</p><p class="k"><kbd>Shift</kbd> look back at winter</p><p>3 smooth landings in a row: boost, until a bad one</p><p id="best"></p></div></div>
+<div class="scr off" id="over"><h2>Winter caught up</h2><div id="res"></div><div class="row"><button id="again">Fly again</button><button class="alt choose"><svg viewBox="-20 -20 40 40"><use href="#f-lollop" x="-20" y="-20" width="40" height="40"/></svg>Choose character</button></div></div>
+<div class="scr off" id="pick"><h2>Who's flying?</h2><div id="cast" role="radiogroup" aria-label="Character"></div><p id="who" aria-live="polite"></p><button id="picked">Ready</button></div>
 <div class="scr off" id="paused"><h2 style="font-size:70px;margin:0 0 24px">Paused</h2><button id="resume">Keep flying</button></div>
 <div id="ico"><button id="snd" aria-label="Sound">♪</button><button id="pz" aria-label="Pause">II</button></div>
 <div id="load">Stitching the islands…</div>
@@ -86043,45 +86058,95 @@ function wingGeo(a, b, k = 1) { // outward along +x
   [[1.5, .30], [1.36, .02], [1.14, -.26], [.9, -.52]].forEach(([l, z], i) => p.push(part(ball(.5, 14, 10), i % 2 ? b : a, { p: [.42 + l * .42, -.02 * i, -z * .75 + .02], r: [0, z * .55 - .05, 0], s: [l, .2, .62] })));
   const g = merge(p); g.scale(k, k, k); return g;
 }
+function flipperGeo(a, b) { // penguin: one long smooth paddle, pale underneath
+  return merge([part(ball(.4), a, { p: [.22, 0, 0], s: [1.1, .5, 1.1] }), part(ball(.5, 24, 14), a, { p: [.95, 0, .1], s: [2, .24, .95], r: [0, -.12, 0] }), part(ball(.5, 24, 14), b, { p: [.93, -.05, .1], s: [1.8, .2, .8], r: [0, -.12, 0] })]);
+}
+function pawGeo(a, b, c) { // platypus: a short furry arm and a big webbed paw to paddle the air with
+  const p = [part(ball(.42), a, { p: [.42, 0, 0], s: [1.9, .7, .95] }), part(ball(.5, 24, 12), c, { p: [1.42, 0, .02], s: [1.5, .13, 1.75] })];
+  for (const k of [-2, -1, 0, 1, 2]) p.push(part(ball(.13, 12, 8), b, { p: [1.5 + Math.cos(k * .42) * .32, .02, Math.sin(k * .42) * .72], s: [4, .85, .95], r: [0, -k * .42, 0] }));
+  return merge(p);
+}
+// Who can fly. They all handle exactly alike; only looks and voice differ.
+const CAST = [
+  { id: 'lollop', name: 'Lollop', kind: 'the bird', line: 'Brave, round and very fast downhill', feather: '#ff7350', voice: 1, scarf: ['#2ec4b6', '#fff3dc'] },
+  { id: 'pebble', name: 'Pebble', kind: 'the penguin', line: 'Always wanted to fly. Now look!', feather: '#46659c', voice: .8, scarf: ['#ffc93c', '#fff6e2'] },
+  { id: 'puddle', name: 'Puddle', kind: 'the platypus', line: 'Not sure what he is. Loving it', feather: '#a8703f', voice: .62, scarf: ['#8e6bd8', '#ffe7b8'] },
+];
+const BUILD = {
+  lollop(o) {
+    const A = new THREE.Color('#ff7350'), B = new THREE.Color('#fff0d8'), D = new THREE.Color('#e8503f'), beak = mat('#ffb32c', { roughness: .4 });
+    o.b.add(furry(furGeo(1.05, [1, .94, 1.08], (v, c) => c.copy(A).lerp(D, clamp(v.z * .5 + v.y * .3, 0, .6)).lerp(B, clamp((-v.y * 1.2 - v.z * .55 - .18) * 4, 0, 1))), .17, 16, 27));
+    const H = o.headAt(1.02, -.42);
+    H.add(furry(furGeo(.78, [1.04, .95, 1], (v, c) => { const f = Math.hypot(Math.abs(v.x) - .34, v.y + .08) - .46; c.copy(A).lerp(D, clamp(v.y * .5, 0, .4)).lerp(B, v.z < 0 ? clamp(-f * 7, 0, 1) : 0); }), .12, 13, 23));
+    o.face(.34, .06, -.76, .57, -.2, -.64);
+    add(H, new THREE.ConeGeometry(.17, .36, 14).rotateX(-Math.PI / 2), beak, [0, -.1, -.98], [1.2, .8, 1]);
+    goggles(H, .3, '#d99a3a', '#7a4a35', '#7fe0f0', '#2fa8c8');
+    o.crest.position.set(0, .74, .05);
+    [[0, .62, 0], [-.17, .46, .3], [.17, .46, -.3]].forEach(([x, l, r]) => add(o.crest, ball(.3, 14, 10).translate(0, .26, 0), mat('#ffd23f'), [x * .5, 0, 0], [.42, l * 2.1, .42], [.35, 0, r]));
+    [-1, 0, 1].forEach(k => add(o.tail, ball(.3, 14, 10).translate(0, 0, .28), mat(k ? '#ffc24a' : '#e8503f'), [k * .12, 0, 0], [.75, .3, 1.7], [.35, k * .42, 0]));
+    return { wing: wingGeo('#e8503f', '#ffc24a'), foot: beak };
+  },
+  pebble(o) {
+    const A = new THREE.Color('#46659c'), D = new THREE.Color('#2f4676'), B = new THREE.Color('#fffaf0'), beak = mat('#ff9a3c', { roughness: .4 });
+    o.b.add(furry(furGeo(1.05, [.98, 1, 1.02], (v, c) => { const f = Math.hypot(v.x * 1.02, (v.y + .22) * .82) - .74; c.copy(A).lerp(D, clamp(v.z * .6 + v.y * .3, 0, 1)).lerp(B, v.z < .1 ? clamp(-f * 7, 0, 1) : 0); }), .11, 13, 30));
+    const H = o.headAt(1.06, -.34);
+    H.add(furry(furGeo(.78, [1.04, .97, 1], (v, c) => { const f = Math.hypot((Math.abs(v.x) - .33) * .95, v.y + .16) - .45; c.copy(A).lerp(D, clamp(v.z * .6 + .2, 0, 1)).lerp(B, v.z < 0 ? clamp(-f * 8, 0, 1) : 0); }), .09, 11, 27));
+    o.face(.33, .02, -.76, .56, -.24, -.63);
+    add(H, new THREE.ConeGeometry(.16, .34, 14).rotateX(-Math.PI / 2), beak, [0, -.13, -.95], [1.25, .75, 1], [.12, 0, 0]);
+    // a knitted bobble hat, because winter
+    const red = mat('#ef5d6c', { roughness: 1 }), cream = mat('#fff3dc', { roughness: 1 }), hat = new THREE.Group(); hat.position.set(0, .2, .04); hat.rotation.x = .2; H.add(hat);
+    add(hat, new THREE.SphereGeometry(.9, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), red, [0, .06, 0], [1, .86, 1]);
+    add(hat, new THREE.TorusGeometry(.86, .13, 12, 48).rotateX(Math.PI / 2), cream, [0, .1, 0], [1, 1.25, 1]);
+    for (const [y, r] of [[.42, .8], [.6, .64]]) add(hat, new THREE.TorusGeometry(r, .045, 8, 44).rotateX(Math.PI / 2), cream, [0, y, 0]);
+    o.crest.position.set(0, 1.0, .2); o.crest.add(furry(furGeo(.2, [1, 1, 1], (v, c) => c.set('#fff8ea')).translate(0, .16, 0), .12, 9, 12));
+    add(o.tail, ball(.3, 14, 10).translate(0, 0, .2), mat('#2f4676'), [0, -.25, -.05], [1.15, .4, 1.5], [.1, 0, 0]);
+    return { wing: flipperGeo('#3a5688', '#dfe9f6'), foot: beak };
+  },
+  puddle(o) {
+    const A = new THREE.Color('#a8703f'), D = new THREE.Color('#7d4d2c'), B = new THREE.Color('#f2d3a0'), bill = mat('#4f7396', { roughness: .38 }), lip = mat('#f0a48e', { roughness: .5 }), dark = mat('#33506e', { roughness: .5 });
+    o.b.add(furry(furGeo(1.05, [1.04, .9, 1.09], (v, c) => c.copy(A).lerp(D, clamp(v.z * .5 + v.y * .45, 0, .9)).lerp(B, clamp((-v.y * 1.2 - v.z * .5 - .2) * 4, 0, 1))), .15, 16, 29));
+    const H = o.headAt(.96, -.5);
+    H.add(furry(furGeo(.78, [1.08, .9, 1], (v, c) => { const f = Math.hypot(Math.abs(v.x) - .4, v.y - .24) - .27; c.copy(A).lerp(D, clamp(v.y * .6 + v.z * .3, 0, .8)).lerp(B, v.z < 0 ? clamp(-f * 8, 0, 1) * .85 : 0); }), .11, 13, 25));
+    o.face(.36, .2, -.72, .67, -.06, -.55);
+    // the famous bill: broad, flat and always slightly smiling
+    add(H, ball(.5, 32, 18), lip, [0, -.31, -.98], [1.02, .17, .92], [.1, 0, 0]);
+    add(H, ball(.5, 32, 18), bill, [0, -.23, -1.02], [1.2, .22, 1.08], [.1, 0, 0]); add(H, ball(.3, 20, 12), bill, [0, -.17, -.74], [1.2, .5, .55], [.5, 0, 0]);
+    for (const x of [-1, 1]) add(H, ball(.045, 10, 8), dark, [x * .13, -.125, -1.2], [1, .6, 1.3]);
+    goggles(H, .33, '#ffd23f', '#e8863a', '#c9b2ff', '#7a5be0');
+    o.crest.position.set(0, .68, .1);
+    [[0, .42, 0], [-.1, .32, .4], [.1, .32, -.4]].forEach(([x, l, r]) => add(o.crest, ball(.26, 12, 10).translate(0, .22, 0), mat('#7d4d2c', { roughness: 1 }), [x, 0, 0], [.32, l * 2.2, .32], [.3, 0, r]));
+    const T1 = new THREE.Color('#8a5733'), T2 = new THREE.Color('#6b4025'); // a flat, criss-cross paddle of a tail
+    add(o.tail, furGeo(.5, [1.35, .26, 2.1], (v, c) => { const g = k => Math.abs(((k * 2.2) % 1 + 1) % 1 - .5) < .1; c.copy(g(v.x / 1.35 + v.z / 2.1 * 1.5) || g(v.x / 1.35 - v.z / 2.1 * 1.5) ? T2 : T1); }).translate(0, 0, .85), vmat(), [0, -.16, -.1]);
+    return { wing: pawGeo('#a8703f', '#33506e', '#5f88ad'), foot: bill, web: 1 };
+  },
+};
+function goggles(H, y, rim, band, lens, glow) { // pushed up on the forehead, strap round the back
+  const brass = mat(rim, { metalness: .5, roughness: .3 }), strap = mat(band), glass = mat(lens, { roughness: .08, metalness: .2, emissive: glow, emissiveIntensity: .25 });
+  const gg = new THREE.Group(); gg.position.set(0, y, 0); gg.rotation.x = .38; H.add(gg);
+  add(gg, new THREE.TorusGeometry(.8, .085, 10, 48).rotateX(Math.PI / 2), strap, [0, 0, 0], [1.02, 1.6, 1]);
+  for (const x of [-1, 1]) { add(gg, new THREE.TorusGeometry(.22, .07, 10, 24), brass, [x * .27, .02, -.84], [1, 1, 1], [0, x * .25, 0]); add(gg, ball(.2), glass, [x * .27, .02, -.82], [1, 1, .4], [0, x * .25, 0]); }
+}
 class Bird {
-  constructor(scene) {
+  constructor(scene, who = 'lollop') {
+    this.who = CAST.find(c => c.id === who) || CAST[0];
     this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; scene.add(this.g); this.b = new THREE.Group(); this.g.add(this.b);
-    const A = new THREE.Color('#ff7350'), B = new THREE.Color('#fff0d8'), D = new THREE.Color('#e8503f');
-    this.b.add(furry(furGeo(1.05, [1, .94, 1.08], (v, o) => o.copy(A).lerp(D, clamp(v.z * .5 + v.y * .3, 0, .6)).lerp(B, clamp((-v.y * 1.2 - v.z * .55 - .18) * 4, 0, 1))), .17, 16, 27));
-    const H = this.head = new THREE.Group(); H.position.set(0, 1.02, -.42); this.b.add(H);
-    H.add(furry(furGeo(.78, [1.04, .95, 1], (v, o) => { const f = Math.hypot(Math.abs(v.x) - .34, v.y + .08) - .46; o.copy(A).lerp(D, clamp(v.y * .5, 0, .4)).lerp(B, v.z < 0 ? clamp(-f * 7, 0, 1) : 0); }), .12, 13, 23));
-    const ink = mat('#2a1d2e', { roughness: .15 }), white = mat('#ffffff', { roughness: .2, emissive: '#ffffff', emissiveIntensity: .4 }), beak = mat('#ffb32c', { roughness: .4 }), pink = mat('#ff8f9c', { roughness: 1 });
-    this.eyes = [];
-    for (const x of [-1, 1]) {
-      const e = new THREE.Group(); e.position.set(x * .34, .06, -.76); H.add(e); this.eyes.push(e);
-      add(e, ball(.18), ink, [0, 0, 0], [1, 1.25, .6]); add(e, ball(.065), white, [-.05, .09, -.1]); add(e, ball(.032), white, [.06, -.07, -.1]);
-      add(H, ball(.15), pink, [x * .57, -.2, -.64], [1.1, .7, .5]);
-    }
-    add(H, new THREE.ConeGeometry(.17, .36, 14).rotateX(-Math.PI / 2), beak, [0, -.1, -.98], [1.2, .8, 1]); 
-    // goggles pushed up on the forehead, strap round the back
-    const brass = mat('#d99a3a', { metalness: .5, roughness: .3 }), strap = mat('#7a4a35'), glass = mat('#7fe0f0', { roughness: .08, metalness: .2, emissive: '#2fa8c8', emissiveIntensity: .25 });
-    const gg = new THREE.Group(); gg.position.set(0, .3, 0); gg.rotation.x = .38; H.add(gg);
-    add(gg, new THREE.TorusGeometry(.8, .085, 10, 48).rotateX(Math.PI / 2), strap, [0, 0, 0], [1.02, 1.6, 1]);
-    for (const x of [-1, 1]) { add(gg, new THREE.TorusGeometry(.22, .07, 10, 24), brass, [x * .27, .02, -.84], [1, 1, 1], [0, x * .25, 0]); add(gg, ball(.2), glass, [x * .27, .02, -.82], [1, 1, .4], [0, x * .25, 0]); }
-    // crest
-    this.crest = new THREE.Group(); this.crest.position.set(0, .74, .05); H.add(this.crest);
-    [[0, .62, 0], [-.17, .46, .3], [.17, .46, -.3]].forEach(([x, l, r]) => add(this.crest, ball(.3, 14, 10).translate(0, .26, 0), mat('#ffd23f'), [x * .5, 0, 0], [.42, l * 2.1, .42], [.35, 0, r]));
-    // wings, tail, feet
-    const wg = wingGeo('#e8503f', '#ffc24a'), wm = vmat(); this.w = [];
-    for (const x of [1, -1]) { const s = new THREE.Group(); s.scale.x = x; s.position.set(x * .8, .22, 0); const w = new THREE.Mesh(wg, wm); w.castShadow = true; w.rotation.order = 'YZX'; s.add(w); this.b.add(s); this.w.push(w); }
+    this.head = new THREE.Group(); this.b.add(this.head); this.crest = new THREE.Group(); this.head.add(this.crest); this.eyes = [];
     this.tail = new THREE.Group(); this.tail.position.set(0, .1, .95); this.b.add(this.tail);
-    [-1, 0, 1].forEach(k => add(this.tail, ball(.3, 14, 10).translate(0, 0, .28), mat(k ? '#ffc24a' : '#e8503f'), [k * .12, 0, 0], [.75, .3, 1.7], [.35, k * .42, 0]));
+    const { wing, foot: beak, web } = BUILD[this.who.id](this);
+    const wm = vmat(); this.w = [];
+    for (const x of [1, -1]) { const s = new THREE.Group(); s.scale.x = x; s.position.set(x * .8, .22, 0); const w = new THREE.Mesh(wing, wm); w.castShadow = true; w.rotation.order = 'YZX'; s.add(w); this.b.add(s); this.w.push(w); }
     this.legs = [-1, 1].map(x => { const h = new THREE.Group(); h.position.set(x * .42, -.78, .08); this.b.add(h);
       const shin = add(h, new THREE.CylinderGeometry(.1, .12, 1, 10).translate(0, -.5, 0), beak), foot = new THREE.Group(); h.add(foot);
       for (const k of [-1, 0, 1]) add(foot, ball(.17, 12, 8), beak, [k * .15, 0, -.2], [.8, .6, 2.1], [0, -k * .45, 0]); add(foot, ball(.16, 12, 8), beak, [0, .02, .06]);
+      if (web) add(foot, ball(.3, 16, 8), beak, [0, -.01, -.24], [1.15, .2, 1.05]);
       return { h, shin, foot }; });
     this.run = 0; this.ph = 0; this.steps = 0;
     // scarf
-    const wool = mat('#2ec4b6', { roughness: 1 }), wool2 = mat('#fff3dc', { roughness: 1 });
+    const [W1, W2] = this.who.scarf, wool = mat(W1, { roughness: 1 }), wool2 = mat(W2, { roughness: 1 });
     add(this.b, new THREE.TorusGeometry(.8, .25, 14, 40).rotateX(Math.PI / 2), wool, [0, .52, -.22], [1.06, 1, 1.04], [-.32, 0, 0]);
     add(this.b, ball(.3), wool2, [.3, .66, .66]);
     this.scarves = [0, 1].map(k => {
-      const N = 15, g = new THREE.BufferGeometry(), idx = [], col = []; const a = new THREE.Color('#2ec4b6'), b = new THREE.Color('#fff3dc');
+      const N = 15, g = new THREE.BufferGeometry(), idx = [], col = []; const a = new THREE.Color(W1), b = new THREE.Color(W2);
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); // duplicated rows give crisp stripes
       for (let i = 0; i < N; i++) for (let d = 0; d < 2; d++) { const c = ((d ? i : i - 1) % 3 === 1) ? b : a; col.push(c.r, c.g, c.b, c.r, c.g, c.b); }
       for (let i = 0; i < N - 1; i++) { const q = i * 4 + 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
@@ -86091,6 +86156,16 @@ class Bird {
     });
     this.sq = 0; this.sv = 0; this.pitch = 0; this.roll = 0; this.yaw = 0; this.sweep = 0; this.flap = 0; this.spinT = 0; this.flapT = 0; this.blink = 2; this.cold = 0;
   }
+  headAt(y, z) { this.head.position.set(0, y, z); return this.head; }
+  face(x, y, z, cx, cy, cz) { // big shiny eyes and rosy cheeks
+    const H = this.head, ink = mat('#2a1d2e', { roughness: .15 }), white = mat('#ffffff', { roughness: .2, emissive: '#ffffff', emissiveIntensity: .4 }), pink = mat('#ff8f9c', { roughness: 1 });
+    for (const k of [-1, 1]) {
+      const e = new THREE.Group(); e.position.set(k * x, y, z); H.add(e); this.eyes.push(e);
+      add(e, ball(.18), ink, [0, 0, 0], [1, 1.25, .6]); add(e, ball(.065), white, [-.05, .09, -.1]); add(e, ball(.032), white, [.06, -.07, -.1]);
+      add(H, ball(.15), pink, [k * cx, cy, cz], [1.1, .7, .5]);
+    }
+  }
+  free() { for (const r of [this.g, ...this.scarves.map(q => q.m)]) { r.removeFromParent(); r.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); } }
   squash(v) { this.sv -= v; }
   trick() { if (this.spinT <= 0) this.spinT = 1; }
   update(dt, t, st) { // st: s,y,u,vs,vy,vu,ground,hold,slope,course,cold,menu
@@ -86174,7 +86249,7 @@ class Chick {
   free() { this.g.removeFromParent(); this.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
 }
 
-return { Bird, Chick };
+return { CAST, Bird, Chick };
 })();
 // ---- fx
 const $fx = (() => {
@@ -86377,7 +86452,7 @@ class Sound {
   berry(n) { const t = this.now(); this.kal(PENT[n % 10] + 12, t, .5); }
   perfect(n) { const t = this.now(); [0, 2, 4].forEach((k, i) => this.kal(PENT[Math.min(9, k + Math.min(n, 5))], t + i * .055, .5)); this.hiss(t, .4, .3, 600, 4200); }
   // The bird's own voice: little sliding whistles, more of them the better it is doing.
-  cheer(level) { const t = this.now() + .03, n = Math.min(1 + level, 5), key = 1 + Math.random() * .1; for (let i = 0; i < n; i++) { const f = (1150 + i * 210) * key, last = i === n - 1 && level > 0, len = last ? .2 : .085, at = t + i * .1; this.tone(f, at, len, .26, 'triangle', this.sfx, last ? 1.75 : 1.4); this.tone(f * 2, at, len * .7, .06, 'sine', this.sfx, 1.5); }
+  cheer(level) { const t = this.now() + .03, n = Math.min(1 + level, 5), key = (this.voice || 1) * (1 + Math.random() * .1); for (let i = 0; i < n; i++) { const f = (1150 + i * 210) * key, last = i === n - 1 && level > 0, len = last ? .2 : .085, at = t + i * .1; this.tone(f, at, len, .26, 'triangle', this.sfx, last ? 1.75 : 1.4); this.tone(f * 2, at, len * .7, .06, 'sine', this.sfx, 1.5); }
     if (level > 1) { const a = t + n * .1 + .12; this.tone(2500 * key, a, .16, .17, 'triangle', this.sfx, .72); this.tone(2100 * key, a + .13, .22, .17, 'triangle', this.sfx, 1.5); } }
   peeps(n) { const t = this.now(); for (let i = 0; i < Math.min(n, 5); i++) this.tone(2300 + Math.random() * 900, t + .34 + i * .07 + Math.random() * .05, .07, .07, 'triangle', this.sfx, 1.35); }
   boost() { const t = this.now(); this.hiss(t, .9, .6, 350, 5200); this.tone(220, t, .6, .25, 'triangle', this.sfx, 3.5); [74, 78, 81, 86].forEach((m, i) => this.kal(m, t + i * .05, .4)); }
@@ -86407,7 +86482,7 @@ const { Sim, pilot, FEVER, WINTER } = $sim; const { plan } = $plan;
 const { Quality } = $quality;
 const { U, pal, patch } = $materials;
 const { Island, part, merge } = $island;
-const { Env } = $env; const { Bird, Chick } = $bird; const { Particles, Snow, Trail, Marker, Wisps, Gust, Storm, Stars } = $fx; const { Sound } = $audio;
+const { Env } = $env; const { Bird, Chick, CAST } = $bird; const { Particles, Snow, Trail, Marker, Wisps, Gust, Storm, Stars } = $fx; const { Sound } = $audio;
 
 const $ = id => document.getElementById(id), show = (id, on) => $(id).classList.toggle('off', !on);
 const touch = matchMedia('(pointer:coarse)').matches;
@@ -86415,7 +86490,9 @@ const auto = new URLSearchParams(location.search).has('auto');
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 document.body.prepend(R.domElement); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = .86;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .3, 1700);
-const env = new Env(scene), bird = new Bird(scene), fx = new Particles(scene), snow = new Snow(scene), marker = new Marker(scene), wisps = new Wisps(scene), gust = new Gust(scene), storm = new Storm(scene), stars = new Stars(scene), snd = new Sound();
+function savedWho() { try { return localStorage.lollopWho; } catch {} }
+let bird = new Bird(scene, savedWho());
+const env = new Env(scene), fx = new Particles(scene), snow = new Snow(scene), marker = new Marker(scene), wisps = new Wisps(scene), gust = new Gust(scene), storm = new Storm(scene), stars = new Stars(scene), snd = new Sound();
 const trails = [new Trail(scene, -1), new Trail(scene, 1)], world = new THREE.Group(); scene.add(world);
 const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .26, .7, .98);
@@ -86457,6 +86534,7 @@ const keys = new Set(); let ptr = null, pid = -1;
 const HOLD = ['Space', 'ArrowDown', 'KeyS', 'Enter'];
 addEventListener('keydown', e => { if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } if (e.target.tagName === 'BUTTON' && ['Enter', 'Space'].includes(e.code)) { if (state === 'play') e.target.blur(); else return; }
   if (['Space', 'ArrowDown', 'ArrowUp'].includes(e.code)) e.preventDefault(); keys.add(e.code);
+  if (picking) { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code]; if (k) wear(CAST[(CAST.indexOf(bird.who) + k + CAST.length) % CAST.length].id, true); else if (['Enter', 'Space', 'Escape'].includes(e.code)) choose(false); return; }
   if (e.code === 'KeyM') mute(); if (e.code === 'KeyP' || e.code === 'Escape') pause(); else if (e.code === 'Space' || e.code === 'Enter') { if (state === 'menu' || (state === 'over' && G.overT > 1)) play(); else if (state === 'pause') pause(); } });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); ptr = null; fingers = 0; if (state === 'play' && !auto) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !auto) pause(); });
@@ -86499,6 +86577,18 @@ function pause() { if (state === 'play') { state = 'pause'; snd.play = 0; show('
 $('go').onclick = $('again').onclick = play; $('resume').onclick = $('pz').onclick = pause; $('snd').onclick = mute;
 if (best.score) $('best').textContent = `Best: ${best.score.toLocaleString()} points, island ${best.isle}`;
 
+// ---- choosing who flies
+let picking = '';
+function wear(id, say) {
+  if (bird.who.id !== id) { bird.free(); bird = new Bird(scene, id); G.steps = 0; try { localStorage.lollopWho = id; } catch {} }
+  const w = bird.who; snd.voice = w.voice; document.querySelectorAll('.choose use, #birdy use').forEach(u => u.setAttribute('href', '#f-' + w.id));
+  $('who').textContent = w.line; for (const b of $('cast').children) { const on = b.dataset.id === w.id; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; if (on && say) b.focus({ preventScroll: true }); }
+  if (say) { bird.flapT = .9; bird.squash(-4); snd.start(); snd.cheer(2); }
+}
+function choose(open) { if (open) picking = state; show(picking, !open); show('pick', open); if (open) wear(bird.who.id, false); else picking = ''; }
+for (const w of CAST) { const b = document.createElement('button'); b.dataset.id = w.id; b.setAttribute('role', 'radio'); b.innerHTML = `<svg viewBox="-20 -20 40 40"><use href="#f-${w.id}" x="-20" y="-20" width="40" height="40"/></svg>${w.name}<small>${w.kind}</small>`; b.onclick = () => wear(w.id, true); $('cast').append(b); }
+document.querySelectorAll('.choose').forEach(b => b.onclick = () => choose(true)); $('picked').onclick = () => choose(false);
+
 // ---- juice
 let nPop = 0; function pop(txt, col = '#fff', px = 40) { const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; d.style.cssText = `color:${col};font-size:${px}px;top:${(nPop++ % 3) * 78}px`; while ($('pops').children.length > 2) $('pops').firstChild.remove(); $('pops').append(d); setTimeout(() => d.remove(), 1200); }
 let bt; function banner(a, b) { const e = $('banner'); e.textContent = a; const s = document.createElement('small'); s.textContent = b; e.append(s); e.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -86511,7 +86601,7 @@ function events(p) {
       if (e.q === 'perfect') { G.perfect++; const pts = 50 * Math.min(e.streak, 10) * mult(); G.score += pts; pop(`${WORDS[Math.min(e.streak, 5) - 1]} +${pts}`, '#ffd43b', 36 + Math.min(e.streak, 6) * 4); snd.perfect(e.streak); snd.cheer(Math.min(e.streak + 1, 4)); snd.peeps(flock.length); bird.flapT = .35; kick = 1; bird.squash(3.2); fx.emit(40, p, { c: ['#fff3b0', '#ffd43b', '#ffffff'], v: 9, dir: { x: 0, y: 5, z: -sim.vs * .55 }, life: .8, size: .5, glow: 1.6 });
         }
       else if (e.q === 'good') { snd.cheer(0); bird.squash(4); fx.emit(16, p, { c: col, v: 6, dir: { x: 0, y: 4, z: -sim.vs * .4 }, life: .7, size: .45 }); }
-      else { bird.squash(6.5); shake = .6; snd.rough(); fx.emit(26, p, { c: [...col, '#c9a27a'], v: 8, dir: { x: 0, y: 5, z: -sim.vs * .2 }, life: .8, size: .6 }); fx.emit(5, p, { c: '#ff7350', v: 4, dir: { x: 0, y: 4, z: 0 }, g: 1.5, drag: 2, life: 1.6, size: .4 }); }
+      else { bird.squash(6.5); shake = .6; snd.rough(); fx.emit(26, p, { c: [...col, '#c9a27a'], v: 8, dir: { x: 0, y: 5, z: -sim.vs * .2 }, life: .8, size: .6 }); fx.emit(5, p, { c: bird.who.feather, v: 4, dir: { x: 0, y: 4, z: 0 }, g: 1.5, drag: 2, life: 1.6, size: .4 }); }
       G.sky = false;
     } else if (e.t === 'launch') { if (e.v > 30) { bird.flapT = .5; if (e.v > 44) snd.whee(); if (e.v > 50 && Math.random() < .6) bird.trick(); } }
     else if (e.t === 'boost') { G.bNow = 0; stars.burst(26, p, sim.vs); snd.boost(); snd.cheer(3); kick = 1.6; bird.trick(); setTimeout(() => pop('Boost!', '#7ff5e6', 78), 250); fx.emit(90, p, { c: ['#7ff5e6', '#ffffff', '#ffd43b'], v: 10, dir: { x: 0, y: 2, z: -sim.vs * .4 }, g: 2, life: 1, size: .5, glow: 1.6 }); }
@@ -86622,8 +86712,8 @@ function frame(dt, draw = true) {
 let last = 0;
 function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; const dt = clamp(ms / 1000, .001, .05); if (state === 'pause') { comp.render(dt); return; } frame(dt);
   if (T > 3 && quality.tick(ms)) { ratio = quality.r; size(); } }
-reset(7); frame(1 / 60); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700);
-window.lollop = { get sim() { return sim; }, get state() { return state; }, frame, cam, isles, play, R, get ratio() { return ratio; }, get G() { return G; }, get flock() { return flock; } };
+reset(7); wear(bird.who.id, false); frame(1 / 60); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700);
+window.lollop = { get sim() { return sim; }, get state() { return state; }, frame, cam, isles, play, R, get ratio() { return ratio; }, get G() { return G; }, get flock() { return flock; }, get bird() { return bird; } };
 if (auto) play(); requestAnimationFrame(loop);
 
 return {  };
