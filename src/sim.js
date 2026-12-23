@@ -11,6 +11,9 @@ export const WINTER = {
 // Three smooth landings in a row light the boost: a burst, then a steady push until a bad landing.
 export const BOOST = { secs: 1.2, burst: 22, push: 5 };
 
+// How closely the flight must match the slope: max slope that counts, and max angle between them (radians).
+export const LANDING = { perfect: [-0.11, 0.39], good: [0.09, 0.72] };
+
 export class Sim {
   constructor(course) { this.c = course; this.reset(); }
   reset() {
@@ -25,8 +28,8 @@ export class Sim {
   frostSpeed() { return WINTER.speed(this.isle); }
   static judge(vs, vy, m) {
     const dev = Math.atan(m) - Math.atan2(vy, vs);
-    if (m < -0.14 && dev < 0.31) return 'perfect';
-    if (m < 0.06 && dev < 0.62) return 'good';
+    if (m < LANDING.perfect[0] && dev < LANDING.perfect[1]) return 'perfect';
+    if (m < LANDING.good[0] && dev < LANDING.good[1]) return 'good';
     return 'rough';
   }
   // Where would we touch down if the player dived right now?

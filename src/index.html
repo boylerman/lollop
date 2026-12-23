@@ -3,7 +3,7 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ee;font-family:ui-rounded,"SF Pro Rounded","Nunito","Varela Round","Trebuchet MS",sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 :root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}.hud{position:fixed;inset:var(--t) var(--r) var(--b) var(--l);pointer-events:none;transition:opacity .5s;text-shadow:0 2px 0 rgba(60,30,80,.28),0 4px 14px rgba(60,30,80,.3)}
-.off{opacity:0!important;pointer-events:none!important}
+.off,.off *{pointer-events:none!important}.off{opacity:0!important}.scr.off{visibility:hidden}
 #score{position:absolute;left:26px;top:18px;font-size:46px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 #sub{position:absolute;left:28px;top:70px;font-size:17px;font-weight:700}
 #chase{position:absolute;top:28px;left:50%;width:min(420px,38vw);transform:translateX(-50%);height:16px;border-radius:9px;background:rgba(45,30,75,.32);box-shadow:inset 0 2px 4px rgba(0,0,0,.18)}
@@ -18,7 +18,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #banner{position:absolute;left:0;right:0;top:11%;text-align:center;font-weight:900;font-size:clamp(34px,6vw,76px);opacity:0;transition:opacity .7s,transform .7s;transform:translateY(16px)}#banner.on{opacity:1;transform:none}#banner small{display:block;font-size:.3em}
 #tip{position:absolute;bottom:4.5%;left:50%;transform:translateX(-50%);background:rgba(48,28,78,.62);padding:12px 24px;border-radius:99px;font-size:20px;font-weight:800;text-shadow:none;transition:.25s;white-space:nowrap}
 #tip b{color:#ffd43b}
-.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:var(--t) calc(7vw + var(--r)) var(--b) calc(7vw + var(--l));transition:opacity .45s}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:var(--t) calc(7vw + var(--r)) var(--b) calc(7vw + var(--l));transition:opacity .45s,visibility .45s}
 h1{margin:0;font-size:clamp(76px,13.5vw,196px);line-height:.88;font-weight:900;letter-spacing:-.05em;color:#fff8ea;text-shadow:0 .035em 0 #ff7350,0 .07em 0 #d8443a,0 .13em .22em rgba(80,25,60,.4)}
 h1 span{display:inline-block;animation:bob 2.2s infinite ease-in-out}@keyframes bob{50%{transform:translateY(-.07em) rotate(-2deg)}}
 .lead{font-size:clamp(17px,1.8vw,25px);font-weight:700;margin:26px 0 24px;max-width:23em;line-height:1.35;text-shadow:0 1px 0 rgba(60,30,80,.35),0 2px 14px rgba(40,20,70,.55)}
@@ -35,7 +35,7 @@ button{font:inherit;cursor:pointer;border:0;color:#4b2340;background:#ffd43b;fon
 <div class="hud off" id="hud"><div id="score">0</div><div id="sub"></div>
 <div id="chase"><div id="cold"></div><svg id="flake" viewBox="-20 -20 40 40"><circle r="18" fill="#7fb8ea"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5"/></g></svg><svg id="birdy" viewBox="-20 -20 40 40"><circle r="17" fill="#ff7350"/><ellipse cx="5" cy="1" rx="9" ry="10" fill="#fff0d8"/><circle cx="7" cy="-2" r="3" fill="#2a1d2e"/><path d="M13 0l8 3-8 3z" fill="#ffb32c"/><path d="M-14 10q14 9 28 0" stroke="#2ec4b6" stroke-width="5" fill="none"/></svg></div>
 <div id="streak"><div id="dots"><i></i><i></i><i></i></div><div id="boost" class="off"><div id="bnow"></div><div id="btot"></div></div></div><button id="lookb">Look back</button><div id="pops"></div><div id="banner"></div><div id="tip" class="off"></div></div>
-<div class="scr" id="menu"><h1><span>L</span><span>o</span><span>l</span><span>l</span><span>o</span><span>p</span></h1><div class="lead">A small round bird, a long warm scarf, and winter right behind. Slide down, soar up, stay ahead.</div><button id="go">Play</button><div class="keys"><p class="k"><kbd>Space</kbd> or hold click: dive</p><p class="k"><kbd>A</kbd><kbd>D</kbd> or drag: steer</p><p class="t">Hold anywhere to dive, let go to soar</p><p class="t">Slide your finger sideways to steer</p><p class="k"><kbd>C</kbd> look back at winter</p><p>3 smooth landings in a row: boost, until a bad one</p><p id="best"></p></div></div>
+<div class="scr" id="menu"><h1><span>L</span><span>o</span><span>l</span><span>l</span><span>o</span><span>p</span></h1><div class="lead">A small round bird, a long warm scarf, and winter right behind. Slide down, soar up, stay ahead.</div><button id="go">Play</button><div class="keys"><p class="k"><kbd>Space</kbd> or hold click: dive</p><p class="t">Hold anywhere to dive, let go to soar</p><p class="k"><kbd>Shift</kbd> look back at winter</p><p>3 smooth landings in a row: boost, until a bad one</p><p id="best"></p></div></div>
 <div class="scr off" id="over"><h2>Winter caught up</h2><div id="res"></div><button id="again">Fly again</button></div>
 <div class="scr off" id="paused"><h2 style="font-size:70px;margin:0 0 24px">Paused</h2><button id="resume">Keep flying</button></div>
 <div id="ico"><button id="snd" aria-label="Sound">♪</button><button id="pz" aria-label="Pause">II</button></div>

@@ -42,40 +42,42 @@ let best = {}; try { best = JSON.parse(localStorage.lollop || '{}'); } catch {}
 function isle(i) { if (!isles.has(i)) isles.set(i, new Island(course, i, world)); return isles.get(i); }
 function reset(seed) {
   for (const x of isles.values()) x.dispose(); isles.clear(); for (const c of [...chicks, ...flock]) c.free(); chicks = []; flock = []; hist = [];
-  course = new Course(seed); sim = new Sim(course); path = null; pathT = 0; G = { score: 0, perfect: 0, berries: 0, chain: 0, chainT: 0, tip: 0, sky: false, tops: 0, crossed: -1, cross: 0, bNow: 0, bTot: 0, bMax: 0, steps: 0 }; acc = 0; fever = 0; back = 0; glance = 0; cool = 0; slowmo = 1; env.first = true; spawned.clear();
+  course = new Course(seed); sim = new Sim(course); path = null; pathT = 0; G = { score: 0, perfect: 0, berries: 0, chain: 0, chainT: 0, tip: 0, sky: false, tops: 0, crossed: -1, bNow: 0, bTot: 0, bMax: 0, steps: 0 }; acc = 0; fever = 0; turn = 0; back = 0; glance = 0; flow = 1; env.first = true; spawned.clear();
   isle(0).work(1e9); spawnChicks(isles.get(0)); env.update(0, 0, sim.s, sim.y, cam, 0, true); camY = sim.y;
 }
 const spawned = new Set();
 function spawnChicks(I) { if (spawned.has(I.i)) return; spawned.add(I.i); for (const c of I.chicks) chicks.push(new Chick(scene, c.n, c.s, c.u, c.y)); }
 
 // ---- input
-const keys = new Set(); let ptr = null, pid = -1, drag = 0;
+const keys = new Set(); let ptr = null, pid = -1;
 const HOLD = ['Space', 'ArrowDown', 'KeyS', 'Enter'];
 addEventListener('keydown', e => { if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } if (e.target.tagName === 'BUTTON' && ['Enter', 'Space'].includes(e.code)) { if (state === 'play') e.target.blur(); else return; }
   if (['Space', 'ArrowDown', 'ArrowUp'].includes(e.code)) e.preventDefault(); keys.add(e.code);
   if (e.code === 'KeyM') mute(); if (e.code === 'KeyP' || e.code === 'Escape') pause(); else if (e.code === 'Space' || e.code === 'Enter') { if (state === 'menu' || (state === 'over' && G.overT > 1)) play(); else if (state === 'pause') pause(); } });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); ptr = null; drag = 0; if (state === 'play' && !auto) pause(); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); ptr = null; fingers = 0; if (state === 'play' && !auto) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !auto) pause(); });
-addEventListener('pointerdown', e => { if (e.target.tagName !== 'BUTTON') { ptr = e.clientX; pid = e.pointerId; drag = 0; } }); addEventListener('pointermove', e => { if (ptr !== null && e.pointerId === pid) drag = clamp((e.clientX - ptr) / 90, -1, 1); });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === pid) { ptr = null; drag = 0; } }); addEventListener('contextmenu', e => e.preventDefault());
-const holding = () => ptr !== null || HOLD.some(k => keys.has(k));
-const steer = () => clamp(drag + (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), -1, 1);
-// ---- looking back at winter: hold C, hold the button, or let the game glance over at safe moments
-let lookHeld = false, back = 0, glance = 0, cool = 0, slowmo = 1;
+// Fingers are read as touch events: cancelling the default stops Safari turning a long press into a gesture of its own.
+let fingers = 0; const onButton = e => !!e.target.closest?.('button');
+const touches = e => { fingers = [...e.touches].filter(t => !t.target.closest?.('button')).length; };
+addEventListener('touchstart', e => { if (!onButton(e) && e.cancelable) e.preventDefault(); touches(e); }, { passive: false });
+addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, touches);
+addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' && !onButton(e)) { ptr = e.clientX; pid = e.pointerId; } });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === pid) ptr = null; }); addEventListener('contextmenu', e => e.preventDefault());
+const holding = () => fingers > 0 || ptr !== null || HOLD.some(k => keys.has(k));
+// ---- looking back at winter: once on every sea crossing, or whenever Shift or the button is held.
+// The flight stands still while the camera is turned, so a look never costs time or a landing.
+const LOOK = { turn: 1.4, hold: 1.6, settle: .7 };
+let lookHeld = false, turn = 0, back = 0, glance = 0, flow = 1;
 $('lookb').onpointerdown = e => { e.preventDefault(); lookHeld = true; };
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { lookHeld = false; });
-function director(raw) {
-  const lead = sim.s - sim.frost, playing = state === 'play'; cool -= raw; glance -= raw;
-  // Every sea crossing: look back from take-off until just before landfall, in real time.
-  const i = course.at(sim.s), I = course.island(i), out = sim.s > I.crestEnd - 24, next = course.island(out ? i + 1 : i), up = !sim.ground && sim.mode === 'fly' && !sim.dead;
-  const eta = (next.start - sim.s) / Math.max(sim.vs, 1);
-  if (playing && up && out && G.crossed !== i && eta > 1 && (sim.s > I.crestEnd || (sim.vy > 3 && !holding()))) { G.crossed = i; G.cross = i + 1; cool = 9; snd.rumble(); pop(lead < 70 ? 'Winter is right behind you!' : 'Winter is coming!', '#cfe6ff', 46); }
-  if (G.cross && (sim.mode !== 'fly' || sim.dead || next.i !== G.cross || eta < .6)) G.cross = 0;
-  // Over land, only when winter is very close: a quick glance in slow motion.
-  if (playing && up && !G.cross && sim.isle > 0 && sim.s > course.island(sim.isle).start + 60 && sim.s < I.crestEnd - 150 && sim.vy > 3 && !holding() && cool <= 0 && lead > 12 && lead < 70) { glance = 1.15; cool = 13; snd.rumble(); pop('Winter is right behind you!', '#cfe6ff', 46); }
-  const want = playing && (G.cross > 0 || glance > 0 || lookHeld || keys.has('KeyC'));
-  back += ((want ? 1 : 0) - back) * (1 - Math.exp(-raw * (want ? 6.5 : 8))); if (back < .002) back = 0;
-  slowmo += ((playing && glance > 0 ? .28 : 1) - slowmo) * (1 - Math.exp(-raw * 9));
+function director(dt) {
+  const playing = state === 'play', i = course.at(sim.s), I = course.island(i);
+  if (playing && sim.mode === 'fly' && !sim.ground && !sim.dead && G.crossed !== i && sim.s > I.crestEnd + 6) { G.crossed = i; glance = LOOK.hold; snd.rumble(); pop(sim.s - sim.frost < 70 ? 'Winter is right behind you!' : 'Winter is coming!', '#cfe6ff', 46); }
+  const want = playing && !sim.dead && (glance > 0 || lookHeld || keys.has('ShiftLeft') || keys.has('ShiftRight'));
+  if (turn === 1) glance -= dt;
+  turn = playing ? clamp(turn + (want ? dt : -dt) / LOOK.turn, 0, 1) : turn; back = turn * turn * turn * (turn * (turn * 6 - 15) + 10);
+  flow = want || turn > 0 ? Math.max(0, flow - dt / .3) : Math.min(1, flow + dt / LOOK.settle); // eases back in, so there is time to line up
 }
 const secs = t => t < 60 ? t.toFixed(1) + 's' : `${t / 60 | 0}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 function mute() { $('snd').style.opacity = snd.mute() ? 1 : .45; }
@@ -146,11 +148,11 @@ function tips() {
 // ---- frame
 const cv = new THREE.Vector3(), look = new THREE.Vector3(), lookS = new THREE.Vector3(), tip = new THREE.Vector3(); let snap = true;
 function frame(dt, draw = true) {
-  director(dt); const raw = dt; dt *= slowmo;
+  director(dt); const drift = state === 'play' ? sim.vs * (1 - flow) * dt : 0; // while the flight stands still, the air keeps streaming past
   T += dt; const playing = state === 'play'; let hold = false;
   if (playing) {
-    acc += dt; const st = steer();
-    while (acc >= 1 / 120) { hold = auto ? pilot(sim) : holding(); sim.held = hold; const s0 = sim.s; sim.step(1 / 120, hold, auto ? Math.sin(T * .8) * .5 : st); if (sim.boost) { G.bNow += 1 / 120; G.bTot += 1 / 120; G.bMax = Math.max(G.bMax, G.bNow); } G.score += (sim.s - s0) * .5 * mult(); acc -= 1 / 120; if (sim.dead) break; }
+    acc += dt * flow;
+    while (acc >= 1 / 120) { hold = auto ? pilot(sim) : holding(); sim.held = hold; const s0 = sim.s; sim.step(1 / 120, hold); if (sim.boost) { G.bNow += 1 / 120; G.bTot += 1 / 120; G.bMax = Math.max(G.bMax, G.bNow); } G.score += (sim.s - s0) * .5 * mult(); acc -= 1 / 120; if (sim.dead) break; }
   }
   if (sim.dead) sim.y = Math.max(course.h(sim.s), 0, sim.y - 16 * dt);
   const I0 = course.at(sim.s);
@@ -162,7 +164,7 @@ function frame(dt, draw = true) {
   bird.cold = state === 'over' ? 1 : 0;
   const vs = playing || state === 'pause' ? sim.vs : 0;
   bird.update(dt, T, { s, y, u, vs, vy: sim.vy, vu: sim.vu, ground: sim.ground || !!sim.dead, hold, slope: course.slope(s), course, scared: back > .4, walk: playing && sim.mode === 'fly' && !sim.dead, menu: state === 'menu' || state === 'over' });
-  if (playing) { events(p); collect(dt, p); if (!sim.dead) { guide(dt, hold); tips(); } }
+  if (playing) { events(p); collect(dt, p); if (!sim.dead) { guide(dt * flow, hold); if (flow > .3) tips(); else show('tip', 0); } }
   wisps.update(dt, T, s, u, playing && !!path && back < .3, sim.vs);
   if (bird.steps !== G.steps) { G.steps = bird.steps; if (playing && sim.ground) { snd.patter(bird.steps); fx.emit(4, { x: p.x, y: y + .2, z: p.z + .5 }, { c: [...pal(sim.isle).grass.map(c => '#' + c.getHexString()), '#fff6e0'], v: 2.2, dir: { x: 0, y: 3, z: -sim.vs * .35 }, life: .5, size: .34, spread: .7 }); if (course.slope(s) > .2 && sim.speed < 19) fx.emit(1, { x: p.x + (bird.steps % 2 ? .8 : -.8), y: y + 2.7, z: p.z }, { c: '#bfeeff', v: 1.5, dir: { x: 0, y: 4, z: -sim.vs * .7 }, g: 12, life: .7, size: .4, spread: .2 }); } }
   if (playing && !G.sky && sim.y > 50) { G.sky = true; const pts = 100 * mult(); G.score += pts; pop(`Cloud kiss! +${pts}`, '#fff', 42); snd.puff(); fx.emit(60, p, { c: '#ffffff', v: 6, dir: { x: 0, y: 0, z: -sim.vs * .7 }, g: 0, drag: 1.5, life: 1.3, size: 2, spread: 5, a: .5 }); }
@@ -174,29 +176,31 @@ function frame(dt, draw = true) {
   for (const c of chicks) c.update(dt, T);
   for (const i of isles.values()) i.update(T, s);
   // whale
-  whT += dt; if (whale.visible) { const w = whale.userData; if (whT < 1.25) w.u = sim.u; const up = whT < 1.25 ? sim.y - 2.2 : 2 - (whT - 1.25) * 6; const ws = w.s + Math.min(whT, 1.25) * 6; whale.position.set(cx(ws) + w.u, up, -ws); whale.rotation.set(whT < 1.25 ? .12 : .12 + (whT - 1.25) * .25, -Math.atan(cxd(ws)), 0); if (whT > 3.5) whale.visible = false; if (Math.random() < .5 && whT < 2.4) fx.emit(3, { x: whale.position.x, y: .4, z: whale.position.z }, { c: '#ffffff', v: 6, dir: { x: 0, y: 3, z: 0 }, g: 12, life: .8, size: .7, spread: 8 }); }
+  whT += dt * flow; if (whale.visible) { const w = whale.userData; if (whT < 1.25) w.u = sim.u; const up = whT < 1.25 ? sim.y - 2.2 : 2 - (whT - 1.25) * 6; const ws = w.s + Math.min(whT, 1.25) * 6; whale.position.set(cx(ws) + w.u, up, -ws); whale.rotation.set(whT < 1.25 ? .12 : .12 + (whT - 1.25) * .25, -Math.atan(cxd(ws)), 0); if (whT > 3.5) whale.visible = false; if (Math.random() < .5 && whT < 2.4) fx.emit(3, { x: whale.position.x, y: .4, z: whale.position.z }, { c: '#ffffff', v: 6, dir: { x: 0, y: 3, z: 0 }, g: 12, life: .8, size: .7, spread: 8 }); }
   // weather
   U.uTime.value = T; U.uBird.value.set(p.x, y, p.z); U.uFrost.value = state === 'menu' ? sim.s - 400 : sim.frost;
   const near = state === 'menu' ? 0 : clamp(1 - (sim.s - sim.frost) / 95, 0, 1), chill = state === 'menu' ? 0 : 1 - sim.warmth; snow.u.uT.value = T; snow.u.uA.value += (near * .95 - snow.u.uA.value) * Math.min(1, dt * 3);
   env.update(dt, sim.isle, s, y, cam, Math.max(near * .5, chill), false);
   const showMark = back < .3 && playing && !path && !sim.ground && sim.air > .12 && sim.mode === 'fly'; marker.update(T, showMark ? sim.predict() : null, u, showMark, sim, course);
-  for (const t of trails) { cv.set(t.x * 1.9, .2, .6).applyMatrix4(bird.g.matrixWorld); t.update(cv, p, clamp((sim.speed - 28) / 26, 0, .32) * (playing ? 1 : 0) + fever * .35, fever, T); }
+  for (const t of trails) { cv.set(t.x * 1.9, .2, .6).applyMatrix4(bird.g.matrixWorld); t.update(cv, p, drift, clamp((sim.speed - 28) / 26, 0, .32) * (playing ? 1 : 0) + fever * .35, fever, T); }
   gust.update(dt, T, course, sim);
   for (const q of env.clouds) q.m.visible = back < .5; // keep the view of the storm clear
   storm.update(T, sim.frost, course, cam, state !== 'menu' && state !== 'over' && back > .01); snd.storm(playing ? clamp(1 - (sim.s - sim.frost) / 110, 0, 1) * .8 + back * .3 : 0);
   if (playing && (sim.boost || sim.gustT > 0) && Math.random() < dt * 80) fx.emit(1, p, { c: sim.boost ? ['#ffe45c', '#ffd43b', '#fff'] : ['#ffffff', '#cffff2', '#a7e36a'], v: 3, dir: { x: 0, y: sim.gustT > 0 ? 9 : 1, z: -sim.vs * .55 }, g: 1, life: .9, size: .45, spread: 2.5, glow: 1.4 });
-  stars.update(dt, T, cv.set(p.x, y + 1.2, p.z), sim.vs, playing || state === 'pause' ? fever : 0, sim.boost && playing, cam, back);
-  // camera
+  stars.update(dt, drift, T, cv.set(p.x, y + 1.2, p.z), sim.vs, playing || state === 'pause' ? fever : 0, sim.boost && playing, cam, back);
+  // camera (during a look-back it follows tightly, so it swings round the bird instead of cutting past it)
+  const grip = 9 + 500 * Math.min(1, turn * 6);
   const dl = snap ? 1 : 1 - Math.exp(-dt * 2.3), sp = playing ? sim.speed : 0; orbit += ((playing || state === 'pause' ? 0 : 1) - orbit) * dl; const o = orbit, ang = o * (2.62 + Math.sin(T * .25) * .2) - side * (1 - o) * (1 - back) + back * (1 - o) * lerp(2.95, 2.72, clamp((cam.aspect - .55) / .5, 0, 1)); side += ((sim.isle === 0 && state !== 'menu' ? .62 * clamp(cam.aspect * .8, .4, 1) : 0) - side) * Math.min(1, dt * 1.1);
   camY += (y - camY) * (snap ? 1 : 1 - Math.exp(-dt * (sim.ground ? 11 : 8))); kick = Math.max(0, kick - dt * 1.6); shake = Math.max(0, shake - dt * 1.8);
   const wide = clamp((cam.aspect - .9) * 1.55, 0, 1.15), alt = Math.max(0, y - Math.max(course.h(s), 0)), dist = lerp(lerp(15.5 + sp * .06 + alt * .08, 11 + (1 - wide) * 4, back), 7.4 + (1 - Math.min(wide, 1)) * 2.6, o), hh = lerp(lerp(7.4 + alt * .07, 2.6, back), 1.7, o), yaw = Math.atan(cxd(s)) + ang;
   cv.set(p.x - u * .35 * (1 - o) - Math.sin(yaw) * dist, camY + 1 + hh, p.z + Math.cos(yaw) * dist);
   let need = -99; for (const k of [0, .35, .7]) { const zz = lerp(cv.z, p.z, k), xx = lerp(cv.x, p.x, k), g = Math.max(course.h3(-zz, xx - cx(-zz)), .4); need = Math.max(need, g + 2.6 - k * 1.5); } if (cv.y < need) cv.y = need;
-  if (snap) cam.position.copy(cv); else { cam.position.x += (cv.x - cam.position.x) * (1 - Math.exp(-dt * 9)); cam.position.z = cv.z; cam.position.y += (cv.y - cam.position.y) * (1 - Math.exp(-dt * 12)); }
-  const la = lerp(lerp(17, -30, back), 0, o); look.set(cx(s + la) + side * 3 * (1 - o) * (1 - back) + u * lerp(.6, 1, o) - o * 2.5 * wide * Math.cos(yaw), lerp(lerp(camY - .6 + clamp((course.h(s + 34) - camY) * .1, -3, 2), camY + 7, back), y + 1.7 - (1 - Math.min(wide, 1)) * 1.3, o), p.z - la - o * 2.5 * wide * Math.sin(yaw)); if (snap) lookS.copy(look); lookS.x = lerp(lookS.x, look.x, Math.min(1, dt * 9)); lookS.y = lerp(lookS.y, look.y, Math.min(1, dt * 9)); lookS.z = look.z; cam.lookAt(lookS);
+  if (snap) cam.position.copy(cv); else { cam.position.x += (cv.x - cam.position.x) * (1 - Math.exp(-dt * grip)); cam.position.z = cv.z; cam.position.y += (cv.y - cam.position.y) * (1 - Math.exp(-dt * 12)); }
+  const a0 = Math.atan2(cx(s + 17) - cx(s), 17), a1 = Math.PI - Math.atan2(cx(s - 30) - cx(s), 30), aim = lerp(a0, a1, back), la = lerp(17, 30, back) * (1 - o); // the aim point circles the bird
+  look.set(cx(s) + Math.sin(aim) * la + side * 3 * (1 - o) * (1 - back) + u * lerp(.6, 1, o) - o * 2.5 * wide * Math.cos(yaw), lerp(lerp(camY - .6 + clamp((course.h(s + 34) - camY) * .1, -3, 2), camY + 7, back), y + 1.7 - (1 - Math.min(wide, 1)) * 1.3, o), p.z - Math.cos(aim) * la - o * 2.5 * wide * Math.sin(yaw)); if (snap) lookS.copy(look); lookS.x = lerp(lookS.x, look.x, 1 - Math.exp(-dt * grip)); lookS.y = lerp(lookS.y, look.y, Math.min(1, dt * 9)); lookS.z = look.z; cam.lookAt(lookS);
   tilt += (-sim.vu * .006 * (1 - o) - tilt) * Math.min(1, dt * 5); cam.rotateZ(tilt); if (shake > 0) { cam.rotateX(Math.sin(T * 71) * shake * .012); cam.rotateZ(Math.sin(T * 57) * shake * .012); }
   const fov = lerp(56 + clamp(sp - 20, 0, 60) * .3 + kick * 7 + (sim.boostT > 0 ? 8 : sim.boost ? 4 : 0), 42, o); cam.fov += (fov - cam.fov) * (snap ? 1 : Math.min(1, dt * 5)); cam.updateProjectionMatrix(); snap = false; cam.updateMatrixWorld();
-  env.sky.position.set(0, 0, 0); fx.update(dt, p); snd.wind(playing ? sim.speed : 0, playing ? 1 : 0);
+  env.sky.position.set(0, 0, 0); fx.update(dt, p, drift); snd.wind(playing ? sim.speed : 0, playing ? 1 : 0);
   grade.uniforms.uV.value = (clamp((sp - 34) / 45, 0, 1) * .8 + kick * .4) * (1 - back); grade.uniforms.uF.value += ((state === 'over' ? .22 : chill * .8) - grade.uniforms.uF.value) * Math.min(1, dt * 3); grade.uniforms.uT.value = T % 7;
   if (playing) { $('score').textContent = Math.round(G.score).toLocaleString(); $('sub').textContent = `${Math.round(sim.s).toLocaleString()} m` + (flock.length ? `  ·  ×${mult()} flock` : ''); const g = clamp((sim.s - sim.frost) / WINTER.lead(sim.isle), 0, 1), w = (1 - g) * 100 + '%'; $('cold').style.width = w; $('flake').style.left = w; $('chase').classList.toggle('warn', g < .22); show('boost', G.bTot > 0); $('boost').classList.toggle('on', sim.boost); $('bnow').textContent = sim.boost ? 'Boost ' + secs(G.bNow) : ''; $('btot').textContent = 'Total boost ' + secs(G.bTot); [...$('dots').children].forEach((d, i) => d.classList.toggle('on', sim.boost || sim.streak > i)); }
   if (state === 'over') G.overT += dt;

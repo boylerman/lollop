@@ -167,11 +167,11 @@ export class Island {
     // --- things to collect
     const P = I.pts;
     for (let k = 1; k + 1 < P.length - 1; k += 2) { // k: a crest, k+1: the trough after it
-      const [s0] = P[k], [s1] = P[k + 1], L = s1 - s0, r = R(), side = (R() - .5) * 13;
+      const [s0] = P[k], [s1] = P[k + 1], L = s1 - s0, r = R();
       if (k === 1 && i === 0) continue;
-      if (r < .62) for (let j = 0; j < 6; j++) { const s = s0 + L * (.3 + j * .11), u = side + Math.sin(j * .7 + k) * 2.2; this.berries.push({ s, u, y: c.h(s) + 1.5 }); }
-      else if (r < .84) { const s = s0 + L * .52; this.dands.push({ s, u: side, y: c.h(s) - .1, r: R() * 6, k: 1.25 }); }
-      else for (let j = 0; j < 7; j++) { const t = j / 6; this.berries.push({ s: s0 - 12 + t * 62, u: side * .6, y: c.h(s0) + 5 + 22 * t * (1 - t) }); }
+      if (r < .62) for (let j = 0; j < 6; j++) { const s = s0 + L * (.3 + j * .11), u = Math.sin(j * .7 + k) * 1.2; this.berries.push({ s, u, y: c.h(s) + 1.5 }); }
+      else if (r < .84) { const s = s0 + L * .52; this.dands.push({ s, u: 0, y: c.h(s) - .1, r: R() * 6, k: 1.25 }); }
+      else for (let j = 0; j < 7; j++) { const t = j / 6; this.berries.push({ s: s0 - 12 + t * 62, u: 0, y: c.h(s0) + 5 + 22 * t * (1 - t) }); }
     }
     { const e = I.crestEnd; for (let j = 0; j < 10; j++) { const t = j / 9; this.berries.push({ s: e + 4 + t * 105, u: 0, y: 30 + 52 * t * (1 - t) * 1.1 - 4 * t }); } }
     this.berries.forEach((b, n) => { b.id = n; b.k = 1; }); this.dands.forEach((b, n) => { b.id = n; });
@@ -179,7 +179,7 @@ export class Island {
     this.dm = this._inst(G.dand, vcol({ emissive: '#ffffff', emissiveIntensity: .22 }, { wind: .012, snow: 0 }), this.dands);
     this.bm.frustumCulled = this.dm.frustumCulled = false;
     const nC = i === 0 ? 1 : 2, m = (P.length - 4) / 2;
-    for (let k = 0; k < nC; k++) { const q = P[1 + 2 * Math.floor(m * (k + .55 + R() * .3) / nC)]; this.chicks.push({ s: q[0] + 3, u: (R() < .5 ? -1 : 1) * (2 + R() * 5), y: q[1] + 3.6, n: i * 2 + k }); }
+    for (let k = 0; k < nC; k++) { const q = P[1 + 2 * Math.floor(m * (k + .55 + R() * .3) / nC)]; this.chicks.push({ s: q[0] + 3, u: 0, y: q[1] + 3.6, n: i * 2 + k }); }
   }
   take(mesh, id) { mesh.setMatrixAt(id, M4.makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true; }
   update(t, s) {

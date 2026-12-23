@@ -16,8 +16,8 @@ export class Particles {
   emit(n, p, o) { const c = new THREE.Color(); for (let k = 0; k < n; k++) { const q = this.d[this.i = (this.i + 1) % this.N], sp = o.spread ?? 1, a = Math.random() * 6.28, e = Math.random() * 2 - 1, r = Math.sqrt(1 - e * e) * (o.v || 3) * (.3 + Math.random() * .8);
     c.set(Array.isArray(o.c) ? o.c[Math.random() * o.c.length | 0] : o.c).multiplyScalar(o.glow || 1);
     Object.assign(q, { x: p.x + (Math.random() - .5) * sp, y: p.y + (Math.random() - .5) * sp, z: p.z + (Math.random() - .5) * sp, vx: Math.cos(a) * r + (o.dir?.x || 0), vy: e * (o.v || 3) * .8 + (o.dir?.y || 0), vz: Math.sin(a) * r + (o.dir?.z || 0), g: o.g ?? 9, dr: o.drag ?? 1, L: (o.life || 1) * (.6 + Math.random() * .7), l: 1, s: (o.size || .4) * (.5 + Math.random()), r: c.r, gg: c.g, b: c.b, a: o.a ?? 1 }); } }
-  update(dt, org) { const P = this.geo.attributes.position, S = this.geo.attributes.aS, C = this.geo.attributes.aC; this.m.position.copy(org);
-    for (let i = 0; i < this.N; i++) { const q = this.d[i]; if (q.l <= 0) { S.array[i] = 0; C.array[i * 4 + 3] = 0; continue; } q.l -= dt / q.L; const k = Math.exp(-q.dr * dt); q.vx *= k; q.vy = q.vy * k - q.g * dt; q.vz *= k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+  update(dt, org, drift = 0) { const P = this.geo.attributes.position, S = this.geo.attributes.aS, C = this.geo.attributes.aC; this.m.position.copy(org);
+    for (let i = 0; i < this.N; i++) { const q = this.d[i]; if (q.l <= 0) { S.array[i] = 0; C.array[i * 4 + 3] = 0; continue; } q.l -= dt / q.L; const k = Math.exp(-q.dr * dt); q.vx *= k; q.vy = q.vy * k - q.g * dt; q.vz *= k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt + drift;
       P.setXYZ(i, q.x - org.x, q.y - org.y, q.z - org.z); S.array[i] = q.s * (.4 + .6 * Math.min(1, q.l * 2)); C.setXYZW(i, q.r, q.gg, q.b, Math.min(1, Math.max(q.l, 0) * 2) * q.a); }
     P.needsUpdate = S.needsUpdate = C.needsUpdate = true; }
 }
@@ -31,7 +31,7 @@ export class Trail {
   constructor(scene, x) { this.x = x; this.N = 34; this.p = []; const g = this.g = new THREE.BufferGeometry(), idx = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.N * 6), 3)); const t = []; for (let i = 0; i < this.N; i++) { t.push(i / this.N, 0, i / this.N, 1); if (i < this.N - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(idx); this.u = { uA: { value: 0 }, uF: { value: 0 }, uT: { value: 0 }, uX: { value: x * .17 } };
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: 'varying vec2 vU; void main(){ vU=uv; vec3 transformed=position;\n#include <project_vertex>\n}', fragmentShader: 'varying vec2 vU; uniform float uA,uF,uT,uX; void main(){ vec3 r=.62+.5*cos(6.28*(vU.x*1.4-uT*1.2+uX+vec3(0.,.33,.67))); vec3 c=mix(vec3(1.),r*1.35,uF); gl_FragColor=vec4(c,uA*pow(1.-vU.x,1.5)*smoothstep(0.,.25,vU.y)*smoothstep(1.,.75,vU.y)); }' })); this.m.frustumCulled = false; this.m.renderOrder = 4; scene.add(this.m); }
-  update(tip, org, a, fever, t) { if (this.p[0] && this.p[0].distanceTo(tip) > 15) this.p.length = 0; this.p.unshift(tip.clone()); if (this.p.length > this.N) this.p.pop(); this.u.uA.value += (a - this.u.uA.value) * .1; this.u.uF.value += (fever - this.u.uF.value) * .08; this.u.uT.value = t;
+  update(tip, org, drift, a, fever, t) { for (const q of this.p) q.z += drift; if (this.p[0] && this.p[0].distanceTo(tip) > 15) this.p.length = 0; this.p.unshift(tip.clone()); if (this.p.length > this.N) this.p.pop(); this.u.uA.value += (a - this.u.uA.value) * .1; this.u.uF.value += (fever - this.u.uF.value) * .08; this.u.uT.value = t;
     const P = this.g.attributes.position, w = .09 + this.u.uF.value * .3; for (let i = 0; i < this.N; i++) { const q = this.p[Math.min(i, this.p.length - 1)]; P.setXYZ(i * 2, q.x - org.x - w, q.y - org.y, q.z - org.z); P.setXYZ(i * 2 + 1, q.x - org.x + w, q.y - org.y + w * .3, q.z - org.z); } P.needsUpdate = true; this.m.position.copy(org); }
 }
 // Shows where a dive started right now would land; gold means "go!"
@@ -148,11 +148,11 @@ export class Stars {
   }
   one(p, vs, v) { const q = this.d[this.i = (this.i + 1) % this.d.length], a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a); q.p.set(p.x + c * 1.5, p.y + s * 1.5, p.z); q.v.set(c * v, s * v + 1.5, -vs * (.5 + Math.random() * .25)); q.r = a; q.w = (Math.random() - .5) * 16; q.s = .3 + Math.random() * .36; q.L = .6 + Math.random() * .5; q.l = 1; }
   burst(n, p, vs) { while (n--) this.one(p, vs * 1.25, 8 + Math.random() * 8); }
-  update(dt, t, p, vs, k, on, cam, back) {
+  update(dt, drift, t, p, vs, k, on, cam, back) {
     this.k += (k - this.k) * Math.min(1, dt * 6); const K = this.k; if (on) { this.acc += dt * 34; while (this.acc > 1) { this.acc--; this.one(p, vs, 3 + Math.random() * 5); } }
     let live = K > .02;
     for (let i = 0; i < this.H; i++) { const a = t * 3.4 + i / this.H * 6.283, r = 2.9 + Math.sin(t * 5 + i * 2) * .2; this.P.set(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, p.z + Math.sin(a * 2 + t) * .5); this.m.setMatrixAt(i, this.M.compose(this.P, this.Q.setFromEuler(this.E.set(0, Math.sin(t * 4 + i) * .7, a)), this.S.setScalar(.5 * K * (1 + .2 * Math.sin(t * 9 + i * 1.7))))); }
-    this.d.forEach((q, j) => { let z = 0; if (q.l > 0) { live = true; q.l -= dt / q.L; q.v.y -= 5 * dt; q.p.addScaledVector(q.v, dt); q.r += q.w * dt; z = q.s * smooth(0, .35, q.l) * smooth(3, 8, q.p.distanceTo(cam.position)); }
+    this.d.forEach((q, j) => { let z = 0; if (q.l > 0) { live = true; q.l -= dt / q.L; q.v.y -= 5 * dt; q.p.addScaledVector(q.v, dt); q.p.z += drift; q.r += q.w * dt; z = q.s * smooth(0, .35, q.l) * smooth(3, 8, q.p.distanceTo(cam.position)); }
       this.m.setMatrixAt(this.H + j, this.M.compose(q.p, this.Q.setFromEuler(this.E.set(0, q.r * .6, q.r)), this.S.setScalar(z))); });
     this.m.visible = live; this.m.instanceMatrix.needsUpdate = true;
     this.g.visible = K > .02; this.u.uA.value = K * (1 - .65 * back) * (.85 + .12 * Math.sin(t * 8)); this.u.uT.value = t; this.g.position.copy(p).addScaledVector(this.S.subVectors(p, cam.position).normalize(), 2.2); this.g.quaternion.copy(cam.quaternion);
