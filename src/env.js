@@ -32,16 +32,16 @@ export class Env {
     this.sky.renderOrder = -10; this.sky.frustumCulled = false; scene.add(this.sky);
     // ---- sea
     const g = new THREE.PlaneGeometry(2400, 2400, 110, 110).rotateX(-Math.PI / 2);
-    this.sea = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.su, uSh: { value: this.cur.shallow }, uDp: { value: this.cur.deep } },
+    this.sea = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.su, uFlow: this.flow = { value: 0 }, uSh: { value: this.cur.shallow }, uDp: { value: this.cur.deep } },
       vertexShader: `varying vec3 vW; varying float vF; void main(){ vec4 lw=modelMatrix*vec4(position,1.); vW=lw.xyz; vec2 d=lw.xz-cameraPosition.xz; lw.y-=dot(d,d)*.00010; vec4 mv=viewMatrix*lw; vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `${NOISE} ${SKY} varying vec3 vW; varying float vF; uniform vec3 uSh,uDp;
-      float wv(vec2 p){ return vn(p*.16+uTime*vec2(.25,.18))*1.6+vn(p*.41-uTime*vec2(.3,.42))*.7+vn(p*1.1+uTime*vec2(.7,-.5))*.24; }
+      fragmentShader: `${NOISE} ${SKY} varying vec3 vW; varying float vF; uniform vec3 uSh,uDp; uniform float uFlow;
+      float wv(vec2 p){ p.y-=uFlow; return vn(p*.16+uTime*vec2(.25,.18))*1.6+vn(p*.41-uTime*vec2(.3,.42))*.7+vn(p*1.1+uTime*vec2(.7,-.5))*.24; }
       void main(){ vec3 V=normalize(cameraPosition-vW); float e=.35, far=smoothstep(500.,60.,vF);
         float h=wv(vW.xz); vec3 n=normalize(vec3((h-wv(vW.xz+vec2(e,0.)))/e*.42*(.3+far),1.,(h-wv(vW.xz+vec2(0.,e)))/e*.42*(.3+far)));
         float fr=.04+.96*pow(1.-max(dot(n,V),0.),4.); vec3 r=reflect(-V,n); r.y=abs(r.y);
         vec3 body=mix(uDp,uSh,.10+.22*smoothstep(1.1,2.1,h)); vec3 c=mix(body,skyc(r),clamp(fr,0.,.85));
         float sp=pow(max(dot(r,uSunD),0.),220.); c+=uSunC*sp*1.5; 
-        vec2 tc=vW.xz*1.1; float tw=step(.9,h21(floor(tc)+floor(uTime*3.)))*smoothstep(.3,.05,length(fract(tc)-.5))*pow(max(dot(r,uSunD),0.),18.); c+=uSunC*tw*1.3;
+        vec2 tc=(vW.xz-vec2(0.,uFlow))*1.1; float tw=step(.9,h21(floor(tc)+floor(uTime*3.)))*smoothstep(.3,.05,length(fract(tc)-.5))*pow(max(dot(r,uSunD),0.),18.); c+=uSunC*tw*1.3;
         float cap=smoothstep(2.1,2.26,h)*far; c=mix(c,vec3(1.),cap*.4);
         float ice=snowAt(vW); c=mix(c,vec3(.72,.86,.95),ice*.5);
         c=mix(c,uHor,smoothstep(170.,980.,vF)); gl_FragColor=vec4(c,mix(.68,.97,smoothstep(20.,160.,vF))); }` }));
@@ -55,7 +55,8 @@ export class Env {
     this.first = true;
   }
   _cl() { const near = Math.random() < .22; return { u: near ? (Math.random() - .5) * 70 : (Math.random() < .5 ? -1 : 1) * (70 + Math.random() * 420), y: near ? 60 + Math.random() * 14 : 48 + Math.random() * 90, k: .8 + Math.random() * 1.5, r: Math.random() * 6.3 }; }
-  update(dt, isle, s, birdY, cam, chill, snap) {
+  update(dt, isle, s, birdY, cam, chill, snap, drift = 0) {
+    this.flow.value += drift;
     const p = pal(isle), k = snap ? 1 : 1 - Math.exp(-dt * .55), c = this.cur;
     for (const n of ['top', 'hor', 'sun', 'shallow', 'deep', 'amb', 'gnd', 'cloud']) c[n].lerp(p[n], k);
     for (const n of ['el', 'si', 'night']) c[n] += (p[n] - c[n]) * k;
@@ -70,7 +71,7 @@ export class Env {
     this.cloudMat.color.copy(c.cloud); this.cloudMat.emissive.copy(c.cloud).lerp(c.hor, .4);
     this.sea.position.set(Math.round(cam.position.x / 20) * 20, 0, Math.round(cam.position.z / 20) * 20);
     this.floor.position.copy(this.sea.position).y = -9.3;
-    for (const q of this.clouds) { let moved = this.first; if (q.s < s - 90) { q.s += 1200; Object.assign(q, this._cl()); moved = true; } if (q.s > s + 1300) { q.s = s + Math.random() * 1100; moved = true; }
+    for (const q of this.clouds) { let moved = this.first || drift > 0; q.s -= drift; if (q.s < s - 90) { q.s += 1200; Object.assign(q, this._cl()); moved = true; } if (q.s > s + 1300) { q.s = s + Math.random() * 1100; moved = true; }
       if (moved) { q.m.setMatrixAt(q.j, new THREE.Matrix4().compose(new THREE.Vector3(cx(q.s) + q.u, q.y, -q.s), new THREE.Quaternion().setFromAxisAngle(UP, Math.sin(q.r) * .6), new THREE.Vector3(q.k, q.k, q.k))); q.m.instanceMatrix.needsUpdate = true; } }
     this.first = false;
   }

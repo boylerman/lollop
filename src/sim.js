@@ -14,6 +14,9 @@ export const BOOST = { secs: 1.2, burst: 22, push: 5 };
 // How closely the flight must match the slope: max slope that counts, and max angle between them (radians).
 export const LANDING = { perfect: [-0.11, 0.39], good: [0.09, 0.72] };
 
+// Wind at the end of an island: slowest speed it will lift, metres/second² forwards and up, least and longest seconds.
+export const GUST = { need: 14, push: 26, lift: 32, least: .22, secs: 2.4 };
+
 export class Sim {
   constructor(course) { this.c = course; this.reset(); }
   reset() {
@@ -50,18 +53,20 @@ export class Sim {
     while (s < N.start) { vy -= lerp(G_SEA, G_SOAR, clamp((vy - 10) / 20, 0, 1)) * dt; vs *= 1 - 0.02 * dt; s += vs * dt; y += vy * dt; if (y < 0) return false; }
     return y >= top;
   }
-  // The updraft on the last ramp helps a well-timed launch that lacks speed. Bad timing still meets the whale.
+  // The updraft on the last ramp lifts every bird that arrives with some speed and lets go, and carries on until the
+  // crossing is safe. Diving through it, or crawling into it, still meets the whale.
   _gust(dt, hold) {
     this.free = hold ? 0 : this.free + dt;
     if (this.gustT > 0) {
-      this.gustT -= dt; if (hold || this.ground) { this.gustT = 0; return; }
-      this.vs += 24 * dt; this.vy += 36 * dt; this.gn = (this.gn || 0) + 1;
-      if (this.gn % 8 === 0 && this.clears()) this.gustT = 0;
+      this.gustT -= dt; if (this.ground) { this.gustT = 0; return; }
+      if (hold) return; // diving spills the wind, but letting go catches it again
+      this.vs += GUST.push * dt; this.vy += GUST.lift * dt; this.gn = (this.gn || 0) + 1;
+      if (this.gn % 8 === 0 && this.gustT < GUST.secs - GUST.least && this.clears()) this.gustT = 0;
       return;
     }
     const i = this.c.at(this.s), I = this.c.island(i);
-    if (this.gustI === i || this.ground || this.s < I.crestEnd - 32 || this.s > I.crestEnd + 8) return;
-    if (this.vy > 7 && this.free > 0.12) { this.gustI = i; if (!this.clears()) { this.gustT = 2.4; this.ev.push({ t: 'gust' }); } }
+    if (this.gustI === i || this.ground || this.s < I.crestEnd - 32 || this.s > I.crestEnd + 34) return;
+    if (!hold && this.speed > GUST.need && this.vy > 0) { this.gustI = i; this.gustT = GUST.secs; this.ev.push({ t: 'gust' }); }
   }
   step(dt, hold, steer = 0) {
     if (this.dead) return;

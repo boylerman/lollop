@@ -90,7 +90,7 @@ const vcol = (o = {}, p = {}) => patch(new THREE.MeshStandardMaterial({ vertexCo
 export class Island {
   constructor(course, i, group) {
     this.c = course; this.i = i; this.I = course.island(i); this.p = pal(i); this.root = new THREE.Group(); group.add(this.root);
-    this.berries = []; this.dands = []; this.chicks = []; this.spin = []; this.bob = []; this.chunks = []; this.own = []; this.ready = false;
+    this.berries = []; this.dands = []; this.chicks = []; this.spin = []; this.bob = []; this.chunks = []; this.own = []; this.ready = false; this.off = { value: 0 };
     this.gen = this._build();
   }
   work(ms) { const t = performance.now(); while (!this.ready && performance.now() - t < ms) if (this.gen.next().done) this.ready = true; }
@@ -101,7 +101,7 @@ export class Island {
   }
   *_build() {
     const { c, I, p, i } = this, R = rng(c.seed * 31 + i * 977 + 5), G = sharedGeo(), night = p.night > .8;
-    const gU = { uG: { value: p.grass }, uSand: { value: p.sand }, uShallow: { value: p.shallow }, uDeep: { value: p.deep } };
+    const gU = { uG: { value: p.grass }, uSand: { value: p.sand }, uShallow: { value: p.shallow }, uDeep: { value: p.deep }, uOff: this.off };
     // --- terrain
     const NU = 60, ds = 2, a0 = I.s0 - 24, NS = Math.ceil((I.s1 + 24 - a0) / ds), pos = new Float32Array((NS + 1) * (NU + 1) * 3), idx = [];
     for (let a = 0; a <= NS; a++) {
@@ -112,13 +112,13 @@ export class Island {
     }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals(); yield;
     const tm = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'terrain', snow: 0, uniforms: gU,
-      fragPars: 'uniform vec3 uG[4]; uniform vec3 uSand,uShallow,uDeep,uDeepC;',
-      frag: `{ vec3 w=vLolW, n=normalize(vLolN); float s=-w.z, u=w.x-cxf(s); float ns=vn(w.xz*.22);
+      fragPars: 'uniform vec3 uG[4]; uniform vec3 uSand,uShallow,uDeep,uDeepC; uniform float uOff;',
+      frag: `{ vec3 w=vLolW-vec3(0.,0.,uOff), n=normalize(vLolN); float s=-w.z, u=w.x-cxf(s); float ns=vn(w.xz*.22);
         vec3 col=quilt(vec2(s,u),uG);
         col+=vec3(.13,.10,.02)*smoothstep(.08,.5,-n.z);              // sunny sides are the ones to slide down
         col=mix(col,uSand*vec3(.72,.62,.58),smoothstep(.62,.48,n.y+ns*.08));
         col=mix(col,uSand*(.94+.1*ns),smoothstep(3.1,1.9,w.y+ns*1.4-.7));
-        float sn=snowAt(w); col=mix(col,vec3(.80,.88,.98)+.07*step(.985,h21(floor(w.xz*5.))),sn*smoothstep(.35,.7,n.y)*smoothstep(-.2,.5,w.y));
+        float sn=snowAt(vLolW); col=mix(col,vec3(.80,.88,.98)+.07*step(.985,h21(floor(w.xz*5.))),sn*smoothstep(.35,.7,n.y)*smoothstep(-.2,.5,w.y));
         float wave=.35+.3*sin(uTime*1.1+ns*5.+s*.04);
         col=mix(col,vec3(1.),smoothstep(.16,.0,abs(w.y-wave)-.1)*.85);
         col=mix(col,uShallow,smoothstep(.1,-1.6,w.y)*.85); col=mix(col,uDeep,smoothstep(-1.5,-8.,w.y));
@@ -126,15 +126,15 @@ export class Island {
     const T = new THREE.Mesh(tg, tm); T.receiveShadow = true; T.castShadow = true; this.root.add(T); this.own.push(tg, tm);
     // --- grass, in chunks that only draw near the camera
     const gm = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'grass', snow: 0, uniforms: gU,
-      vertPars: 'attribute vec4 aO; varying float vTip; varying vec3 vRoot;', normal: 'vec3 objectNormal=vec3(0.,1.,0.);',
-      begin: `float gd=distance(aO.xz,cameraPosition.xz); float gs=(.75+aO.w*.7)*smoothstep(150.,85.,gd);
+      vertPars: 'uniform float uOff; attribute vec4 aO; varying float vTip; varying vec3 vRoot;', normal: 'vec3 objectNormal=vec3(0.,1.,0.);',
+      begin: `float gd=distance(aO.xz+vec2(0.,uOff),cameraPosition.xz); float gs=(.75+aO.w*.7)*smoothstep(150.,85.,gd);
         float ga=aO.w*40.; vec3 q=position*gs; q.xz=mat2(cos(ga),-sin(ga),sin(ga),cos(ga))*q.xz;
         float gy=position.y; vec2 gw=vec2(sin(uTime*2.1+aO.x*.22+aO.z*.17),cos(uTime*1.7+aO.z*.2))*.16;
-        vec2 away=aO.xz-uBird.xz; float near=smoothstep(4.6,1.2,length(away)+abs(aO.y-uBird.y)*.7);
+        vec2 away=aO.xz+vec2(0.,uOff)-uBird.xz; float near=smoothstep(4.6,1.2,length(away)+abs(aO.y-uBird.y)*.7);
         q.xz+=(gw+normalize(away+.001)*near*1.1)*gy*gy; q.y*=1.-near*.6;
         vec3 transformed=q+aO.xyz; vTip=gy; vRoot=aO.xyz;`,
-      fragPars: 'uniform vec3 uG[4]; varying float vTip; varying vec3 vRoot;',
-      frag: `float gsv=-vRoot.z; diffuseColor.rgb=quilt(vec2(gsv,vRoot.x-cxf(gsv)),uG)*mix(.95,1.22,vTip); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.88,.98),snowAt(vRoot)*(.35+.65*vTip));` });
+      fragPars: 'uniform float uOff; uniform vec3 uG[4]; varying float vTip; varying vec3 vRoot;',
+      frag: `float gsv=-vRoot.z; diffuseColor.rgb=quilt(vec2(gsv,vRoot.x-cxf(gsv)),uG)*mix(.95,1.22,vTip); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.88,.98),snowAt(vRoot+vec3(0.,0.,uOff))*(.35+.65*vTip));` });
     this.own.push(gm);
     for (let s = I.s0 + 10; s < I.s1; s += 36) {
       const a = [];
@@ -181,6 +181,7 @@ export class Island {
     const nC = i === 0 ? 1 : 2, m = (P.length - 4) / 2;
     for (let k = 0; k < nC; k++) { const q = P[1 + 2 * Math.floor(m * (k + .55 + R() * .3) / nC)]; this.chicks.push({ s: q[0] + 3, u: 0, y: q[1] + 3.6, n: i * 2 + k }); }
   }
+  slide(z) { this.root.position.z = this.off.value = z; } // shifts the whole island without disturbing its pattern
   take(mesh, id) { mesh.setMatrixAt(id, M4.makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true; }
   update(t, s) {
     for (const k of this.chunks) k.m.visible = Math.abs(k.s - s - 45) < 135;

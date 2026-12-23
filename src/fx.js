@@ -122,12 +122,12 @@ export class Storm {
     this.b = new THREE.InstancedMesh(lump(1, 2, .08, 3), patch(new THREE.MeshStandardMaterial({ color: '#e6f1ff', roughness: 1, emissive: '#8fb4e8', emissiveIntensity: .25 }), { key: 'plain', snow: 0 }), 46); this.b.frustumCulled = false; scene.add(this.b);
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3();
   }
-  update(t, frost, course, cam, on) {
+  update(t, frost, course, cam, on, slide = 0) {
     this.g.visible = this.b.visible = on; if (!on) return;
     const ahead = -cam.position.z - frost; // how far the camera is in front of the wall
     this.u.uA.value = ahead > 0 ? smooth(3, 24, ahead) : 0; for (const w of this.walls) w.material.uniforms.uA.value = this.u.uA.value;
     const X = cx(Math.max(frost, 0)); this.g.position.set(X, 0, -frost);
-    this.balls.forEach((q, i) => { const s = frost - q.d, y = frost > 0 ? Math.max(course.h3(Math.max(s, 0), q.x), 0) : 0, hop = Math.abs(Math.sin(t * 2.6 * q.f + i)) * 4, k = q.r * smooth(8, 26, ahead);
+    this.balls.forEach((q, i) => { const s = frost - q.d, y = frost > 0 ? Math.max(course.h3(Math.max(s + slide, 0), q.x), 0) : 0, hop = Math.abs(Math.sin(t * 2.6 * q.f + i)) * 4, k = q.r * smooth(8, 26, ahead);
       this.b.setMatrixAt(i, this.M.compose(this.P.set(X + q.x, y + q.r * .5 + hop, -s), this.Q.setFromEuler(this.E.set(-t * 5 * q.f, i, 0)), this.S.setScalar(k))); }); this.b.instanceMatrix.needsUpdate = true;
   }
 }
