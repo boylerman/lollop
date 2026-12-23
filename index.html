@@ -83834,6 +83834,9 @@ const BOOST = { secs: 1.2, burst: 22, push: 5 };
 // How closely the flight must match the slope: max slope that counts, and max angle between them (radians).
 const LANDING = { perfect: [-0.11, 0.39], good: [0.09, 0.72] };
 
+// Wind at the end of an island: slowest speed it will lift, metres/second² forwards and up, least and longest seconds.
+const GUST = { need: 14, push: 26, lift: 32, least: .22, secs: 2.4 };
+
 class Sim {
   constructor(course) { this.c = course; this.reset(); }
   reset() {
@@ -83870,18 +83873,20 @@ class Sim {
     while (s < N.start) { vy -= lerp(G_SEA, G_SOAR, clamp((vy - 10) / 20, 0, 1)) * dt; vs *= 1 - 0.02 * dt; s += vs * dt; y += vy * dt; if (y < 0) return false; }
     return y >= top;
   }
-  // The updraft on the last ramp helps a well-timed launch that lacks speed. Bad timing still meets the whale.
+  // The updraft on the last ramp lifts every bird that arrives with some speed and lets go, and carries on until the
+  // crossing is safe. Diving through it, or crawling into it, still meets the whale.
   _gust(dt, hold) {
     this.free = hold ? 0 : this.free + dt;
     if (this.gustT > 0) {
-      this.gustT -= dt; if (hold || this.ground) { this.gustT = 0; return; }
-      this.vs += 24 * dt; this.vy += 36 * dt; this.gn = (this.gn || 0) + 1;
-      if (this.gn % 8 === 0 && this.clears()) this.gustT = 0;
+      this.gustT -= dt; if (this.ground) { this.gustT = 0; return; }
+      if (hold) return; // diving spills the wind, but letting go catches it again
+      this.vs += GUST.push * dt; this.vy += GUST.lift * dt; this.gn = (this.gn || 0) + 1;
+      if (this.gn % 8 === 0 && this.gustT < GUST.secs - GUST.least && this.clears()) this.gustT = 0;
       return;
     }
     const i = this.c.at(this.s), I = this.c.island(i);
-    if (this.gustI === i || this.ground || this.s < I.crestEnd - 32 || this.s > I.crestEnd + 8) return;
-    if (this.vy > 7 && this.free > 0.12) { this.gustI = i; if (!this.clears()) { this.gustT = 2.4; this.ev.push({ t: 'gust' }); } }
+    if (this.gustI === i || this.ground || this.s < I.crestEnd - 32 || this.s > I.crestEnd + 34) return;
+    if (!hold && this.speed > GUST.need && this.vy > 0) { this.gustI = i; this.gustT = GUST.secs; this.ev.push({ t: 'gust' }); }
   }
   step(dt, hold, steer = 0) {
     if (this.dead) return;
@@ -83957,7 +83962,7 @@ function pilot(sim, sloppy = 0) {
   const p = sim.predict(); return !!p && p.q !== 'rough' && sim.vy < 14 - sloppy && (p.q === 'perfect' || sloppy > 0);
 }
 
-return { G_SOAR, WINTER, BOOST, LANDING, Sim, pilot };
+return { G_SOAR, WINTER, BOOST, LANDING, GUST, Sim, pilot };
 })();
 // ---- plan
 const $plan = (() => {
@@ -85811,7 +85816,7 @@ const vcol = (o = {}, p = {}) => patch(new THREE.MeshStandardMaterial({ vertexCo
 class Island {
   constructor(course, i, group) {
     this.c = course; this.i = i; this.I = course.island(i); this.p = pal(i); this.root = new THREE.Group(); group.add(this.root);
-    this.berries = []; this.dands = []; this.chicks = []; this.spin = []; this.bob = []; this.chunks = []; this.own = []; this.ready = false;
+    this.berries = []; this.dands = []; this.chicks = []; this.spin = []; this.bob = []; this.chunks = []; this.own = []; this.ready = false; this.off = { value: 0 };
     this.gen = this._build();
   }
   work(ms) { const t = performance.now(); while (!this.ready && performance.now() - t < ms) if (this.gen.next().done) this.ready = true; }
@@ -85822,7 +85827,7 @@ class Island {
   }
   *_build() {
     const { c, I, p, i } = this, R = rng(c.seed * 31 + i * 977 + 5), G = sharedGeo(), night = p.night > .8;
-    const gU = { uG: { value: p.grass }, uSand: { value: p.sand }, uShallow: { value: p.shallow }, uDeep: { value: p.deep } };
+    const gU = { uG: { value: p.grass }, uSand: { value: p.sand }, uShallow: { value: p.shallow }, uDeep: { value: p.deep }, uOff: this.off };
     // --- terrain
     const NU = 60, ds = 2, a0 = I.s0 - 24, NS = Math.ceil((I.s1 + 24 - a0) / ds), pos = new Float32Array((NS + 1) * (NU + 1) * 3), idx = [];
     for (let a = 0; a <= NS; a++) {
@@ -85833,13 +85838,13 @@ class Island {
     }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals(); yield;
     const tm = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'terrain', snow: 0, uniforms: gU,
-      fragPars: 'uniform vec3 uG[4]; uniform vec3 uSand,uShallow,uDeep,uDeepC;',
-      frag: `{ vec3 w=vLolW, n=normalize(vLolN); float s=-w.z, u=w.x-cxf(s); float ns=vn(w.xz*.22);
+      fragPars: 'uniform vec3 uG[4]; uniform vec3 uSand,uShallow,uDeep,uDeepC; uniform float uOff;',
+      frag: `{ vec3 w=vLolW-vec3(0.,0.,uOff), n=normalize(vLolN); float s=-w.z, u=w.x-cxf(s); float ns=vn(w.xz*.22);
         vec3 col=quilt(vec2(s,u),uG);
         col+=vec3(.13,.10,.02)*smoothstep(.08,.5,-n.z);              // sunny sides are the ones to slide down
         col=mix(col,uSand*vec3(.72,.62,.58),smoothstep(.62,.48,n.y+ns*.08));
         col=mix(col,uSand*(.94+.1*ns),smoothstep(3.1,1.9,w.y+ns*1.4-.7));
-        float sn=snowAt(w); col=mix(col,vec3(.80,.88,.98)+.07*step(.985,h21(floor(w.xz*5.))),sn*smoothstep(.35,.7,n.y)*smoothstep(-.2,.5,w.y));
+        float sn=snowAt(vLolW); col=mix(col,vec3(.80,.88,.98)+.07*step(.985,h21(floor(w.xz*5.))),sn*smoothstep(.35,.7,n.y)*smoothstep(-.2,.5,w.y));
         float wave=.35+.3*sin(uTime*1.1+ns*5.+s*.04);
         col=mix(col,vec3(1.),smoothstep(.16,.0,abs(w.y-wave)-.1)*.85);
         col=mix(col,uShallow,smoothstep(.1,-1.6,w.y)*.85); col=mix(col,uDeep,smoothstep(-1.5,-8.,w.y));
@@ -85847,15 +85852,15 @@ class Island {
     const T = new THREE.Mesh(tg, tm); T.receiveShadow = true; T.castShadow = true; this.root.add(T); this.own.push(tg, tm);
     // --- grass, in chunks that only draw near the camera
     const gm = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'grass', snow: 0, uniforms: gU,
-      vertPars: 'attribute vec4 aO; varying float vTip; varying vec3 vRoot;', normal: 'vec3 objectNormal=vec3(0.,1.,0.);',
-      begin: `float gd=distance(aO.xz,cameraPosition.xz); float gs=(.75+aO.w*.7)*smoothstep(150.,85.,gd);
+      vertPars: 'uniform float uOff; attribute vec4 aO; varying float vTip; varying vec3 vRoot;', normal: 'vec3 objectNormal=vec3(0.,1.,0.);',
+      begin: `float gd=distance(aO.xz+vec2(0.,uOff),cameraPosition.xz); float gs=(.75+aO.w*.7)*smoothstep(150.,85.,gd);
         float ga=aO.w*40.; vec3 q=position*gs; q.xz=mat2(cos(ga),-sin(ga),sin(ga),cos(ga))*q.xz;
         float gy=position.y; vec2 gw=vec2(sin(uTime*2.1+aO.x*.22+aO.z*.17),cos(uTime*1.7+aO.z*.2))*.16;
-        vec2 away=aO.xz-uBird.xz; float near=smoothstep(4.6,1.2,length(away)+abs(aO.y-uBird.y)*.7);
+        vec2 away=aO.xz+vec2(0.,uOff)-uBird.xz; float near=smoothstep(4.6,1.2,length(away)+abs(aO.y-uBird.y)*.7);
         q.xz+=(gw+normalize(away+.001)*near*1.1)*gy*gy; q.y*=1.-near*.6;
         vec3 transformed=q+aO.xyz; vTip=gy; vRoot=aO.xyz;`,
-      fragPars: 'uniform vec3 uG[4]; varying float vTip; varying vec3 vRoot;',
-      frag: `float gsv=-vRoot.z; diffuseColor.rgb=quilt(vec2(gsv,vRoot.x-cxf(gsv)),uG)*mix(.95,1.22,vTip); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.88,.98),snowAt(vRoot)*(.35+.65*vTip));` });
+      fragPars: 'uniform float uOff; uniform vec3 uG[4]; varying float vTip; varying vec3 vRoot;',
+      frag: `float gsv=-vRoot.z; diffuseColor.rgb=quilt(vec2(gsv,vRoot.x-cxf(gsv)),uG)*mix(.95,1.22,vTip); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.88,.98),snowAt(vRoot+vec3(0.,0.,uOff))*(.35+.65*vTip));` });
     this.own.push(gm);
     for (let s = I.s0 + 10; s < I.s1; s += 36) {
       const a = [];
@@ -85902,6 +85907,7 @@ class Island {
     const nC = i === 0 ? 1 : 2, m = (P.length - 4) / 2;
     for (let k = 0; k < nC; k++) { const q = P[1 + 2 * Math.floor(m * (k + .55 + R() * .3) / nC)]; this.chicks.push({ s: q[0] + 3, u: 0, y: q[1] + 3.6, n: i * 2 + k }); }
   }
+  slide(z) { this.root.position.z = this.off.value = z; } // shifts the whole island without disturbing its pattern
   take(mesh, id) { mesh.setMatrixAt(id, M4.makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true; }
   update(t, s) {
     for (const k of this.chunks) k.m.visible = Math.abs(k.s - s - 45) < 135;
@@ -85951,16 +85957,16 @@ class Env {
     this.sky.renderOrder = -10; this.sky.frustumCulled = false; scene.add(this.sky);
     // ---- sea
     const g = new THREE.PlaneGeometry(2400, 2400, 110, 110).rotateX(-Math.PI / 2);
-    this.sea = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.su, uSh: { value: this.cur.shallow }, uDp: { value: this.cur.deep } },
+    this.sea = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.su, uFlow: this.flow = { value: 0 }, uSh: { value: this.cur.shallow }, uDp: { value: this.cur.deep } },
       vertexShader: `varying vec3 vW; varying float vF; void main(){ vec4 lw=modelMatrix*vec4(position,1.); vW=lw.xyz; vec2 d=lw.xz-cameraPosition.xz; lw.y-=dot(d,d)*.00010; vec4 mv=viewMatrix*lw; vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `${NOISE} ${SKY} varying vec3 vW; varying float vF; uniform vec3 uSh,uDp;
-      float wv(vec2 p){ return vn(p*.16+uTime*vec2(.25,.18))*1.6+vn(p*.41-uTime*vec2(.3,.42))*.7+vn(p*1.1+uTime*vec2(.7,-.5))*.24; }
+      fragmentShader: `${NOISE} ${SKY} varying vec3 vW; varying float vF; uniform vec3 uSh,uDp; uniform float uFlow;
+      float wv(vec2 p){ p.y-=uFlow; return vn(p*.16+uTime*vec2(.25,.18))*1.6+vn(p*.41-uTime*vec2(.3,.42))*.7+vn(p*1.1+uTime*vec2(.7,-.5))*.24; }
       void main(){ vec3 V=normalize(cameraPosition-vW); float e=.35, far=smoothstep(500.,60.,vF);
         float h=wv(vW.xz); vec3 n=normalize(vec3((h-wv(vW.xz+vec2(e,0.)))/e*.42*(.3+far),1.,(h-wv(vW.xz+vec2(0.,e)))/e*.42*(.3+far)));
         float fr=.04+.96*pow(1.-max(dot(n,V),0.),4.); vec3 r=reflect(-V,n); r.y=abs(r.y);
         vec3 body=mix(uDp,uSh,.10+.22*smoothstep(1.1,2.1,h)); vec3 c=mix(body,skyc(r),clamp(fr,0.,.85));
         float sp=pow(max(dot(r,uSunD),0.),220.); c+=uSunC*sp*1.5; 
-        vec2 tc=vW.xz*1.1; float tw=step(.9,h21(floor(tc)+floor(uTime*3.)))*smoothstep(.3,.05,length(fract(tc)-.5))*pow(max(dot(r,uSunD),0.),18.); c+=uSunC*tw*1.3;
+        vec2 tc=(vW.xz-vec2(0.,uFlow))*1.1; float tw=step(.9,h21(floor(tc)+floor(uTime*3.)))*smoothstep(.3,.05,length(fract(tc)-.5))*pow(max(dot(r,uSunD),0.),18.); c+=uSunC*tw*1.3;
         float cap=smoothstep(2.1,2.26,h)*far; c=mix(c,vec3(1.),cap*.4);
         float ice=snowAt(vW); c=mix(c,vec3(.72,.86,.95),ice*.5);
         c=mix(c,uHor,smoothstep(170.,980.,vF)); gl_FragColor=vec4(c,mix(.68,.97,smoothstep(20.,160.,vF))); }` }));
@@ -85974,7 +85980,8 @@ class Env {
     this.first = true;
   }
   _cl() { const near = Math.random() < .22; return { u: near ? (Math.random() - .5) * 70 : (Math.random() < .5 ? -1 : 1) * (70 + Math.random() * 420), y: near ? 60 + Math.random() * 14 : 48 + Math.random() * 90, k: .8 + Math.random() * 1.5, r: Math.random() * 6.3 }; }
-  update(dt, isle, s, birdY, cam, chill, snap) {
+  update(dt, isle, s, birdY, cam, chill, snap, drift = 0) {
+    this.flow.value += drift;
     const p = pal(isle), k = snap ? 1 : 1 - Math.exp(-dt * .55), c = this.cur;
     for (const n of ['top', 'hor', 'sun', 'shallow', 'deep', 'amb', 'gnd', 'cloud']) c[n].lerp(p[n], k);
     for (const n of ['el', 'si', 'night']) c[n] += (p[n] - c[n]) * k;
@@ -85989,7 +85996,7 @@ class Env {
     this.cloudMat.color.copy(c.cloud); this.cloudMat.emissive.copy(c.cloud).lerp(c.hor, .4);
     this.sea.position.set(Math.round(cam.position.x / 20) * 20, 0, Math.round(cam.position.z / 20) * 20);
     this.floor.position.copy(this.sea.position).y = -9.3;
-    for (const q of this.clouds) { let moved = this.first; if (q.s < s - 90) { q.s += 1200; Object.assign(q, this._cl()); moved = true; } if (q.s > s + 1300) { q.s = s + Math.random() * 1100; moved = true; }
+    for (const q of this.clouds) { let moved = this.first || drift > 0; q.s -= drift; if (q.s < s - 90) { q.s += 1200; Object.assign(q, this._cl()); moved = true; } if (q.s > s + 1300) { q.s = s + Math.random() * 1100; moved = true; }
       if (moved) { q.m.setMatrixAt(q.j, new THREE.Matrix4().compose(new THREE.Vector3(cx(q.s) + q.u, q.y, -q.s), new THREE.Quaternion().setFromAxisAngle(UP, Math.sin(q.r) * .6), new THREE.Vector3(q.k, q.k, q.k))); q.m.instanceMatrix.needsUpdate = true; } }
     this.first = false;
   }
@@ -86295,12 +86302,12 @@ class Storm {
     this.b = new THREE.InstancedMesh(lump(1, 2, .08, 3), patch(new THREE.MeshStandardMaterial({ color: '#e6f1ff', roughness: 1, emissive: '#8fb4e8', emissiveIntensity: .25 }), { key: 'plain', snow: 0 }), 46); this.b.frustumCulled = false; scene.add(this.b);
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3();
   }
-  update(t, frost, course, cam, on) {
+  update(t, frost, course, cam, on, slide = 0) {
     this.g.visible = this.b.visible = on; if (!on) return;
     const ahead = -cam.position.z - frost; // how far the camera is in front of the wall
     this.u.uA.value = ahead > 0 ? smooth(3, 24, ahead) : 0; for (const w of this.walls) w.material.uniforms.uA.value = this.u.uA.value;
     const X = cx(Math.max(frost, 0)); this.g.position.set(X, 0, -frost);
-    this.balls.forEach((q, i) => { const s = frost - q.d, y = frost > 0 ? Math.max(course.h3(Math.max(s, 0), q.x), 0) : 0, hop = Math.abs(Math.sin(t * 2.6 * q.f + i)) * 4, k = q.r * smooth(8, 26, ahead);
+    this.balls.forEach((q, i) => { const s = frost - q.d, y = frost > 0 ? Math.max(course.h3(Math.max(s + slide, 0), q.x), 0) : 0, hop = Math.abs(Math.sin(t * 2.6 * q.f + i)) * 4, k = q.r * smooth(8, 26, ahead);
       this.b.setMatrixAt(i, this.M.compose(this.P.set(X + q.x, y + q.r * .5 + hop, -s), this.Q.setFromEuler(this.E.set(-t * 5 * q.f, i, 0)), this.S.setScalar(k))); }); this.b.instanceMatrix.needsUpdate = true;
   }
 }
@@ -86439,7 +86446,7 @@ let best = {}; try { best = JSON.parse(localStorage.lollop || '{}'); } catch {}
 function isle(i) { if (!isles.has(i)) isles.set(i, new Island(course, i, world)); return isles.get(i); }
 function reset(seed) {
   for (const x of isles.values()) x.dispose(); isles.clear(); for (const c of [...chicks, ...flock]) c.free(); chicks = []; flock = []; hist = [];
-  course = new Course(seed); sim = new Sim(course); path = null; pathT = 0; G = { score: 0, perfect: 0, berries: 0, chain: 0, chainT: 0, tip: 0, sky: false, tops: 0, crossed: -1, bNow: 0, bTot: 0, bMax: 0, steps: 0 }; acc = 0; fever = 0; turn = 0; back = 0; glance = 0; flow = 1; env.first = true; spawned.clear();
+  course = new Course(seed); sim = new Sim(course); path = null; pathT = 0; G = { score: 0, perfect: 0, berries: 0, chain: 0, chainT: 0, tip: 0, sky: false, tops: 0, crossed: -1, bNow: 0, bTot: 0, bMax: 0, steps: 0 }; acc = 0; fever = 0; turn = 0; peek = 0; back = 0; glance = 0; flow = 1; sea = null; slide = ahead = 0; env.first = true; spawned.clear();
   isle(0).work(1e9); spawnChicks(isles.get(0)); env.update(0, 0, sim.s, sim.y, cam, 0, true); camY = sim.y;
 }
 const spawned = new Set();
@@ -86462,20 +86469,29 @@ for (const n of ['touchend', 'touchcancel']) addEventListener(n, touches);
 addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' && !onButton(e)) { ptr = e.clientX; pid = e.pointerId; } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === pid) ptr = null; }); addEventListener('contextmenu', e => e.preventDefault());
 const holding = () => fingers > 0 || ptr !== null || HOLD.some(k => keys.has(k));
-// ---- looking back at winter: once on every sea crossing, or whenever Shift or the button is held.
-// The flight stands still while the camera is turned, so a look never costs time or a landing.
-const LOOK = { turn: 1.4, hold: 1.6, settle: .7 };
-let lookHeld = false, turn = 0, back = 0, glance = 0, flow = 1;
-$('lookb').onpointerdown = e => { e.preventDefault(); lookHeld = true; };
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { lookHeld = false; });
+// ---- looking back at winter. Holding Shift or the button whips the camera round and the game carries on.
+// Once on every sea crossing it also turns by itself, slowly: the flight waits meanwhile, so that look never costs time or a landing. Over the sea nobody can tell:
+// the island behind slides away, the waves roll by, and the island ahead closes in exactly as far as it was quietly set back.
+const LOOK = { turn: 1.4, hold: 1.6, settle: .7, peek: .2 };
+let lookHeld = false, peek = 0, turn = 0, back = 0, glance = 0, flow = 1, sea = null, slide = 0, ahead = 0;
+$('lookb').onpointerdown = e => { e.preventDefault(); lookHeld = e.pointerId; };
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === lookHeld) lookHeld = false; });
 function director(dt) {
-  const playing = state === 'play', i = course.at(sim.s), I = course.island(i);
-  if (playing && sim.mode === 'fly' && !sim.ground && !sim.dead && G.crossed !== i && sim.s > I.crestEnd + 6) { G.crossed = i; glance = LOOK.hold; snd.rumble(); pop(sim.s - sim.frost < 70 ? 'Winter is right behind you!' : 'Winter is coming!', '#cfe6ff', 46); }
-  const want = playing && !sim.dead && (glance > 0 || lookHeld || keys.has('ShiftLeft') || keys.has('ShiftRight'));
+  const playing = state === 'play', i = course.at(sim.s) - 1, past = i < 0 ? 0 : sim.s - course.island(i).s1; // metres beyond the last shore
+  if (playing && sim.mode === 'fly' && !sim.ground && !sim.dead && G.crossed !== i && i >= 0 && past > (sim.gustT > 0 ? 45 : 24) && sim.s < course.island(i + 1).s0) { G.crossed = i; glance = LOOK.hold; snd.rumble(); pop(sim.s - sim.frost < 70 ? 'Winter is right behind you!' : 'Winter is coming!', '#cfe6ff', 46); }
+  const want = playing && !sim.dead && glance > 0, held = playing && !sim.dead && (lookHeld !== false || keys.has('ShiftLeft') || keys.has('ShiftRight'));
   if (turn === 1) glance -= dt;
-  turn = playing ? clamp(turn + (want ? dt : -dt) / LOOK.turn, 0, 1) : turn; back = turn * turn * turn * (turn * (turn * 6 - 15) + 10);
+  turn = playing ? clamp(turn + (want ? dt : -dt) / LOOK.turn, 0, 1) : turn; const round = turn * turn * turn * (turn * (turn * 6 - 15) + 10);
+  peek = playing ? clamp(peek + (held ? dt : -dt) / LOOK.peek, 0, 1) : peek; back = Math.max(round, peek * peek * (3 - 2 * peek));
+  if (playing && !sea && (want || turn > 0) && flow === 1 && past > 20 && sim.s < course.island(i + 1).s0) sea = { i };
   flow = want || turn > 0 ? Math.max(0, flow - dt / .3) : Math.min(1, flow + dt / LOOK.settle); // eases back in, so there is time to line up
+  if (!sea || !playing) return;
+  const d = sim.vs * (1 - flow) * dt, rest = -sim.vs * (LOOK.turn * turn + LOOK.settle * (1 - flow) ** 2 / 2); // the way still to go before the flight resumes
+  slide = turn > 0 || want ? slide + d : 0;
+  if (round > .6) ahead = rest; else if (want) ahead = Math.min(ahead + d, Math.max(0, course.island(sea.i + 1).s0 - sim.s - 20)); else ahead = rest;
+  if (flow === 1 && turn === 0 && !want) { sea = null; slide = ahead = 0; }
 }
+const shift = s => sea ? (s > sim.s ? ahead : slide) : 0; // how far something at s is drawn from its true place
 const secs = t => t < 60 ? t.toFixed(1) + 's' : `${t / 60 | 0}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 function mute() { $('snd').style.opacity = snd.mute() ? 1 : .45; }
 function play() { snd.start(); if (state === 'over') reset(1 + Math.random() * 1e6 | 0); state = 'play'; snd.play = 1; snd.fanfare(); show('menu', 0); show('over', 0); show('paused', 0); show('hud', 1); banner(pal(0).name, 'Island 1'); document.activeElement?.blur?.(); keys.clear(); }
@@ -86555,14 +86571,14 @@ function frame(dt, draw = true) {
   const I0 = course.at(sim.s);
   for (const [k, I] of isles) if (k < I0 - 1) { I.dispose(); isles.delete(k); }
   if (state !== 'menu' || T > 1) { const n = isle(I0); if (!n.ready) n.work(1e9); const m = isle(I0 + 1); if (!m.ready) m.work(state === 'menu' ? 8 : 3); spawnChicks(n); if (m.ready) spawnChicks(m); }
-  const e = sim.dead || !playing ? 0 : acc, s = sim.s + sim.vs * e; let y = Math.max(sim.y + sim.vy * e, sim.mode === 'whale' ? -9 : course.h(s)); const u = sim.u + sim.vu * e;
+  const e = sim.dead || !playing ? 0 : acc, s = sim.s + sim.vs * e; let y = Math.max(sim.y + sim.vy * e, sim.mode === 'whale' ? -9 : course.h(s)); if (sea) y += Math.sin(T * 2.4) * .7 * (1 - flow); const u = sim.u + sim.vu * e;
   const f = sim.boost; fever += ((f ? 1 : 0) - fever) * Math.min(1, dt * 4); snd.fever = f ? 1 : 0;
   const p = tip.set(cx(s) + u, y + .4, -s).clone();
   bird.cold = state === 'over' ? 1 : 0;
   const vs = playing || state === 'pause' ? sim.vs : 0;
   bird.update(dt, T, { s, y, u, vs, vy: sim.vy, vu: sim.vu, ground: sim.ground || !!sim.dead, hold, slope: course.slope(s), course, scared: back > .4, walk: playing && sim.mode === 'fly' && !sim.dead, menu: state === 'menu' || state === 'over' });
-  if (playing) { events(p); collect(dt, p); if (!sim.dead) { guide(dt * flow, hold); if (flow > .3) tips(); else show('tip', 0); } }
-  wisps.update(dt, T, s, u, playing && !!path && back < .3, sim.vs);
+  if (playing) { events(p); collect(dt, p); if (!sim.dead) { guide(dt * flow, hold); if (flow > .3 && back < .5) tips(); else show('tip', 0); } }
+  wisps.update(dt, T, s, u, playing && !!path && back < .3 && Math.abs(ahead) < 12, sim.vs);
   if (bird.steps !== G.steps) { G.steps = bird.steps; if (playing && sim.ground) { snd.patter(bird.steps); fx.emit(4, { x: p.x, y: y + .2, z: p.z + .5 }, { c: [...pal(sim.isle).grass.map(c => '#' + c.getHexString()), '#fff6e0'], v: 2.2, dir: { x: 0, y: 3, z: -sim.vs * .35 }, life: .5, size: .34, spread: .7 }); if (course.slope(s) > .2 && sim.speed < 19) fx.emit(1, { x: p.x + (bird.steps % 2 ? .8 : -.8), y: y + 2.7, z: p.z }, { c: '#bfeeff', v: 1.5, dir: { x: 0, y: 4, z: -sim.vs * .7 }, g: 12, life: .7, size: .4, spread: .2 }); } }
   if (playing && !G.sky && sim.y > 50) { G.sky = true; const pts = 100 * mult(); G.score += pts; pop(`Cloud kiss! +${pts}`, '#fff', 42); snd.puff(); fx.emit(60, p, { c: '#ffffff', v: 6, dir: { x: 0, y: 0, z: -sim.vs * .7 }, g: 0, drag: 1.5, life: 1.3, size: 2, spread: 5, a: .5 }); }
   if (playing && sim.ground && sim.speed > 24 && sim.mode === 'fly' && Math.random() < dt * 45) fx.emit(1, p, { c: pal(sim.isle).grass.map(c => '#' + c.getHexString()), v: 2.5, dir: { x: 0, y: 4, z: -sim.vs * .3 }, life: .6, size: .32 });
@@ -86570,31 +86586,31 @@ function frame(dt, draw = true) {
   // flock follows in the bird's wake
   if (state === 'over') flock.forEach((c, i) => { const cy = Math.atan(cxd(s)) + 2.62, a = -cy + Math.PI + (i % 2 ? 1 : -1) * (.35 + (i >> 1) * .62); c.update(dt, T, { p: cv.set(p.x + Math.sin(a) * (2.4 + (i >> 2)), y + .55 + Math.abs(Math.sin(T * 4 + i)) * .2, p.z + Math.cos(a) * (2.4 + (i >> 2))).clone(), pitch: 0, yaw: Math.PI - cy }); });
   else { hist.unshift({ x: p.x, y, z: p.z }); if (hist.length > 200) hist.pop(); let j = 0; flock.forEach((c, i) => { const want = 3.2 + i * 1.5; while (j < hist.length - 1 && hist[j].z - p.z < want) j++; const q = hist[j], side = (i % 2 ? 1 : -1) * (1.5 + (i % 3) * .5); const z = p.z + want; c.update(dt, T, { p: cv.set(q.x + side, Math.max(q.y, course.h(-z)) + 1 + Math.sin(T * 4 + i) * .3, z).clone(), pitch: bird.pitch, yaw: bird.yaw }); }); }
-  for (const c of chicks) c.update(dt, T);
-  for (const i of isles.values()) i.update(T, s);
+  for (const c of chicks) { c.update(dt, T); c.g.position.z += shift(c.s); }
+  for (const i of isles.values()) { i.update(T, s); i.slide(sea ? (i.i > sea.i ? ahead : slide) : 0); }
   // whale
   whT += dt * flow; if (whale.visible) { const w = whale.userData; if (whT < 1.25) w.u = sim.u; const up = whT < 1.25 ? sim.y - 2.2 : 2 - (whT - 1.25) * 6; const ws = w.s + Math.min(whT, 1.25) * 6; whale.position.set(cx(ws) + w.u, up, -ws); whale.rotation.set(whT < 1.25 ? .12 : .12 + (whT - 1.25) * .25, -Math.atan(cxd(ws)), 0); if (whT > 3.5) whale.visible = false; if (Math.random() < .5 && whT < 2.4) fx.emit(3, { x: whale.position.x, y: .4, z: whale.position.z }, { c: '#ffffff', v: 6, dir: { x: 0, y: 3, z: 0 }, g: 12, life: .8, size: .7, spread: 8 }); }
   // weather
   U.uTime.value = T; U.uBird.value.set(p.x, y, p.z); U.uFrost.value = state === 'menu' ? sim.s - 400 : sim.frost;
   const near = state === 'menu' ? 0 : clamp(1 - (sim.s - sim.frost) / 95, 0, 1), chill = state === 'menu' ? 0 : 1 - sim.warmth; snow.u.uT.value = T; snow.u.uA.value += (near * .95 - snow.u.uA.value) * Math.min(1, dt * 3);
-  env.update(dt, sim.isle, s, y, cam, Math.max(near * .5, chill), false);
-  const showMark = back < .3 && playing && !path && !sim.ground && sim.air > .12 && sim.mode === 'fly'; marker.update(T, showMark ? sim.predict() : null, u, showMark, sim, course);
+  env.update(dt, sim.isle, s, y, cam, Math.max(near * .5, chill), false, drift);
+  const showMark = back < .3 && Math.abs(ahead) < 1 && playing && !path && !sim.ground && sim.air > .12 && sim.mode === 'fly'; marker.update(T, showMark ? sim.predict() : null, u, showMark, sim, course);
   for (const t of trails) { cv.set(t.x * 1.9, .2, .6).applyMatrix4(bird.g.matrixWorld); t.update(cv, p, drift, clamp((sim.speed - 28) / 26, 0, .32) * (playing ? 1 : 0) + fever * .35, fever, T); }
   gust.update(dt, T, course, sim);
   for (const q of env.clouds) q.m.visible = back < .5; // keep the view of the storm clear
-  storm.update(T, sim.frost, course, cam, state !== 'menu' && state !== 'over' && back > .01); snd.storm(playing ? clamp(1 - (sim.s - sim.frost) / 110, 0, 1) * .8 + back * .3 : 0);
+  storm.update(T, sim.frost, course, cam, state !== 'menu' && state !== 'over' && back > .01, slide); snd.storm(playing ? clamp(1 - (sim.s - sim.frost) / 110, 0, 1) * .8 + back * .3 : 0);
   if (playing && (sim.boost || sim.gustT > 0) && Math.random() < dt * 80) fx.emit(1, p, { c: sim.boost ? ['#ffe45c', '#ffd43b', '#fff'] : ['#ffffff', '#cffff2', '#a7e36a'], v: 3, dir: { x: 0, y: sim.gustT > 0 ? 9 : 1, z: -sim.vs * .55 }, g: 1, life: .9, size: .45, spread: 2.5, glow: 1.4 });
   stars.update(dt, drift, T, cv.set(p.x, y + 1.2, p.z), sim.vs, playing || state === 'pause' ? fever : 0, sim.boost && playing, cam, back);
   // camera (during a look-back it follows tightly, so it swings round the bird instead of cutting past it)
-  const grip = 9 + 500 * Math.min(1, turn * 6);
+  const grip = 9 + 500 * Math.min(1, Math.max(turn, peek) * 6);
   const dl = snap ? 1 : 1 - Math.exp(-dt * 2.3), sp = playing ? sim.speed : 0; orbit += ((playing || state === 'pause' ? 0 : 1) - orbit) * dl; const o = orbit, ang = o * (2.62 + Math.sin(T * .25) * .2) - side * (1 - o) * (1 - back) + back * (1 - o) * lerp(2.95, 2.72, clamp((cam.aspect - .55) / .5, 0, 1)); side += ((sim.isle === 0 && state !== 'menu' ? .62 * clamp(cam.aspect * .8, .4, 1) : 0) - side) * Math.min(1, dt * 1.1);
   camY += (y - camY) * (snap ? 1 : 1 - Math.exp(-dt * (sim.ground ? 11 : 8))); kick = Math.max(0, kick - dt * 1.6); shake = Math.max(0, shake - dt * 1.8);
   const wide = clamp((cam.aspect - .9) * 1.55, 0, 1.15), alt = Math.max(0, y - Math.max(course.h(s), 0)), dist = lerp(lerp(15.5 + sp * .06 + alt * .08, 11 + (1 - wide) * 4, back), 7.4 + (1 - Math.min(wide, 1)) * 2.6, o), hh = lerp(lerp(7.4 + alt * .07, 2.6, back), 1.7, o), yaw = Math.atan(cxd(s)) + ang;
   cv.set(p.x - u * .35 * (1 - o) - Math.sin(yaw) * dist, camY + 1 + hh, p.z + Math.cos(yaw) * dist);
   let need = -99; for (const k of [0, .35, .7]) { const zz = lerp(cv.z, p.z, k), xx = lerp(cv.x, p.x, k), g = Math.max(course.h3(-zz, xx - cx(-zz)), .4); need = Math.max(need, g + 2.6 - k * 1.5); } if (cv.y < need) cv.y = need;
-  if (snap) cam.position.copy(cv); else { cam.position.x += (cv.x - cam.position.x) * (1 - Math.exp(-dt * grip)); cam.position.z = cv.z; cam.position.y += (cv.y - cam.position.y) * (1 - Math.exp(-dt * 12)); }
+  if (snap) cam.position.copy(cv); else { cam.position.x += (cv.x - cam.position.x) * (1 - Math.exp(-dt * grip)); cam.position.z = cv.z; cam.position.y += (cv.y - cam.position.y) * (1 - Math.exp(-dt * (12 + 18 * peek))); }
   const a0 = Math.atan2(cx(s + 17) - cx(s), 17), a1 = Math.PI - Math.atan2(cx(s - 30) - cx(s), 30), aim = lerp(a0, a1, back), la = lerp(17, 30, back) * (1 - o); // the aim point circles the bird
-  look.set(cx(s) + Math.sin(aim) * la + side * 3 * (1 - o) * (1 - back) + u * lerp(.6, 1, o) - o * 2.5 * wide * Math.cos(yaw), lerp(lerp(camY - .6 + clamp((course.h(s + 34) - camY) * .1, -3, 2), camY + 7, back), y + 1.7 - (1 - Math.min(wide, 1)) * 1.3, o), p.z - Math.cos(aim) * la - o * 2.5 * wide * Math.sin(yaw)); if (snap) lookS.copy(look); lookS.x = lerp(lookS.x, look.x, 1 - Math.exp(-dt * grip)); lookS.y = lerp(lookS.y, look.y, Math.min(1, dt * 9)); lookS.z = look.z; cam.lookAt(lookS);
+  look.set(cx(s) + Math.sin(aim) * la + side * 3 * (1 - o) * (1 - back) + u * lerp(.6, 1, o) - o * 2.5 * wide * Math.cos(yaw), lerp(lerp(camY - .6 + clamp((course.h(s + 34) - camY) * .1, -3, 2), camY + 7, back), y + 1.7 - (1 - Math.min(wide, 1)) * 1.3, o), p.z - Math.cos(aim) * la - o * 2.5 * wide * Math.sin(yaw)); if (snap) lookS.copy(look); lookS.x = lerp(lookS.x, look.x, 1 - Math.exp(-dt * grip)); lookS.y = lerp(lookS.y, look.y, 1 - Math.exp(-dt * (9 + 20 * peek))); lookS.z = look.z; cam.lookAt(lookS);
   tilt += (-sim.vu * .006 * (1 - o) - tilt) * Math.min(1, dt * 5); cam.rotateZ(tilt); if (shake > 0) { cam.rotateX(Math.sin(T * 71) * shake * .012); cam.rotateZ(Math.sin(T * 57) * shake * .012); }
   const fov = lerp(56 + clamp(sp - 20, 0, 60) * .3 + kick * 7 + (sim.boostT > 0 ? 8 : sim.boost ? 4 : 0), 42, o); cam.fov += (fov - cam.fov) * (snap ? 1 : Math.min(1, dt * 5)); cam.updateProjectionMatrix(); snap = false; cam.updateMatrixWorld();
   env.sky.position.set(0, 0, 0); fx.update(dt, p, drift); snd.wind(playing ? sim.speed : 0, playing ? 1 : 0);
