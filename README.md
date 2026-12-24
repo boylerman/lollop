@@ -10,3 +10,5 @@ A small round bird, a long warm scarf, and winter right behind. Play it in a bro
 - Tuning: how hard winter chases is the `WINTER` block in `src/sim.js`, next to gravity and boosts; `LANDING` there sets how forgiving landings are, `GUST` the wind at the end of an island and `CROSS` the glide between islands; the first island's guiding wind is planned in `src/plan.js`; hills in `src/course.js`; island colours in `src/materials.js`.
 
 Uses three.js (MIT, see `vendor/three/LICENSE`).
+
+Graphics: `src/quality.js` decides how sharp to draw (phones start at one pixel per screen pixel and give up small extras before sharpness); `src/post.js` does the glow and colour finish. The pause screen has a "Show graphics info" button with the frame rate and sharpness.
