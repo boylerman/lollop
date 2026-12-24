@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { EffectComposer } from './EffectComposer.js'; import { RenderPass } from './RenderPass.js'; import { UnrealBloomPass } from './UnrealBloomPass.js'; import { OutputPass } from './OutputPass.js'; import { ShaderPass } from './ShaderPass.js';
+import { Post } from './post.js';
 import { Course, cx, cxd, clamp, lerp } from './course.js';
 import { Sim, pilot, FEVER, WINTER } from './sim.js'; import { plan } from './plan.js';
-import { Quality } from './quality.js';
+import { Quality, steps } from './quality.js';
 import { U, pal, patch } from './materials.js';
 import { Island, part, merge } from './island.js';
 import { Env } from './env.js'; import { Bird, Chick, CAST } from './bird.js'; import { Particles, Snow, Trail, Marker, Wisps, Gust, Storm, Stars } from './fx.js'; import { Sound } from './audio.js';
@@ -17,24 +17,16 @@ function savedWho() { try { return localStorage.lollopWho; } catch {} }
 let bird = new Bird(scene, savedWho());
 const env = new Env(scene), fx = new Particles(scene), snow = new Snow(scene), marker = new Marker(scene), wisps = new Wisps(scene), gust = new Gust(scene), storm = new Storm(scene), stars = new Stars(scene), snd = new Sound();
 const trails = [new Trail(scene, -1), new Trail(scene, 1)], world = new THREE.Group(); scene.add(world);
-const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .26, .7, .98);
-const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uV: { value: 0 }, uF: { value: 0 }, uT: { value: 0 }, uA: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uV,uF,uT,uA; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-  void main(){ vec2 d=vUv-vec2(.5,.52); float r=length(d*vec2(uA,1.)/max(uA*.62,1.)); vec3 c=vec3(0.); float w=0., j=h(vUv*913.+uT); for(int i=0;i<9;i++){ float k=(float(i)+j)/9.; vec2 q=vUv-d*k*uV*smoothstep(.38,.95,r)*.1; c+=texture2D(tDiffuse,q).rgb; w+=1.; } c/=w;
-    float l=dot(c,vec3(.3,.59,.11)); c=max(mix(vec3(l),c,1.16),0.); c*=1.-smoothstep(.55,1.05,r)*.26;
-    float fr=n(vUv*vec2(uA,1.)*9.)*.5+n(vUv*vec2(uA,1.)*26.)*.3+n(vUv*vec2(uA,1.)*70.)*.2; float e=smoothstep(.95-uF*.55,1.15-uF*.4,r+fr*.42); c=mix(c,vec3(.88,.95,1.),e*uF*.9);
-    gl_FragColor=vec4(c,1.); }` });
-// One infinite or NaN pixel would otherwise bloom into a screen-wide flare.
-const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: grade.material.vertexShader,
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; bool bad(vec3 c){ return any(isnan(c))||any(isinf(c))||max(c.r,max(c.g,c.b))>60.; }
-  void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; if(bad(c)){ vec2 p=3./vec2(textureSize(tDiffuse,0)); c=texture2D(tDiffuse,vUv+p).rgb; if(bad(c)) c=texture2D(tDiffuse,vUv-p).rgb; if(bad(c)) c=vec3(.5); } gl_FragColor=vec4(clamp(c,0.,6.),1.); }` });
-comp.addPass(new RenderPass(scene, cam)); comp.addPass(clean); comp.addPass(bloom); comp.addPass(new OutputPass()); comp.addPass(grade);
-// Phones have small, very dense screens, so they get more pixels per point; big tablets are held to a sensible total.
-const sharpest = Math.min(devicePixelRatio || 1, touch ? Math.min(2.6, Math.sqrt(3.4e6 / Math.max(innerWidth * innerHeight, 1))) : 1.75);
-const quality = new Quality(sharpest, Math.min(sharpest, touch ? 1.3 : .9)); let ratio = quality.r;
-function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; R.setPixelRatio(ratio); R.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); grade.uniforms.uA.value = w / h; fx.px.value = snow.u.uPx.value = h * ratio * .9; }
-addEventListener('resize', size); size();
+const post = new Post(R, !touch), grade = post.u; // the speed blur at the edges is for big screens: on a phone it only looks out of focus
+// Phones and tablets draw one pixel for every pixel of the screen when that is a sensible total; a stretched picture is a soft one.
+const D = Math.min(devicePixelRatio || 1, 3), area = Math.max(innerWidth * innerHeight, 1), sharpest = touch ? (D * D * area <= 4e6 ? D : Math.sqrt(4e6 / area)) : Math.min(D, 1.75);
+const quality = new Quality(steps(sharpest, touch)); let ratio = quality.now.r;
+function size() {
+  const w = R.domElement.clientWidth, h = R.domElement.clientHeight; if (!w || !h) return; ratio = quality.now.r; // the size on screen as it really is, so nothing gets stretched
+  R.setPixelRatio(ratio); R.setSize(w, h, false); const b = R.getDrawingBufferSize(new THREE.Vector2()); post.setSize(b.x, b.y, quality.now.aa); cam.aspect = w / h; cam.updateProjectionMatrix();
+  grade.uA.value = w / h; grade.uS.value = touch ? clamp((D - ratio) * .9, 0, .9) : 0; fx.px.value = snow.u.uPx.value = h * ratio * .9;
+}
+addEventListener('resize', size); new ResizeObserver(size).observe(R.domElement); size();
 
 // ---- whale
 const whale = new THREE.Group(); { const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45 }), { key: 'plain', snow: 0 }), S = new THREE.SphereGeometry(1, 32, 20), blue = '#5f95e0';
@@ -200,7 +192,7 @@ function frame(dt, draw = true) {
   if (state === 'over') flock.forEach((c, i) => { const cy = Math.atan(cxd(s)) + 2.62, a = -cy + Math.PI + (i % 2 ? 1 : -1) * (.35 + (i >> 1) * .62); c.update(dt, T, { p: cv.set(p.x + Math.sin(a) * (2.4 + (i >> 2)), y + .55 + Math.abs(Math.sin(T * 4 + i)) * .2, p.z + Math.cos(a) * (2.4 + (i >> 2))).clone(), pitch: 0, yaw: Math.PI - cy }); });
   else { hist.unshift({ x: p.x, y, z: p.z }); if (hist.length > 200) hist.pop(); let j = 0; flock.forEach((c, i) => { const want = 3.2 + i * 1.5; while (j < hist.length - 1 && hist[j].z - p.z < want) j++; const q = hist[j], side = (i % 2 ? 1 : -1) * (1.5 + (i % 3) * .5); const z = p.z + want; c.update(dt, T, { p: cv.set(q.x + side, Math.max(q.y, course.h(-z)) + 1 + Math.sin(T * 4 + i) * .3, z).clone(), pitch: bird.pitch, yaw: bird.yaw }); }); }
   for (const c of chicks) { c.update(dt, T); c.g.position.z += shift(c.s); }
-  for (const i of isles.values()) { i.update(T, s); i.slide(sea ? (i.i > sea.i ? ahead : slide) : 0); }
+  for (const i of isles.values()) { i.update(T, s, quality.now.grass); i.slide(sea ? (i.i > sea.i ? ahead : slide) : 0); }
   // whale
   whT += dt * flow; if (whale.visible) { const w = whale.userData; if (whT < 1.25) w.u = sim.u; const up = whT < 1.25 ? sim.y - 2.2 : 2 - (whT - 1.25) * 6; const ws = w.s + Math.min(whT, 1.25) * 6; whale.position.set(cx(ws) + w.u, up, -ws); whale.rotation.set(whT < 1.25 ? .12 : .12 + (whT - 1.25) * .25, -Math.atan(cxd(ws)), 0); if (whT > 3.5) whale.visible = false; if (Math.random() < .5 && whT < 2.4) fx.emit(3, { x: whale.position.x, y: .4, z: whale.position.z }, { c: '#ffffff', v: 6, dir: { x: 0, y: 3, z: 0 }, g: 12, life: .8, size: .7, spread: 8 }); }
   // weather
@@ -227,14 +219,21 @@ function frame(dt, draw = true) {
   tilt += (-sim.vu * .006 * (1 - o) - tilt) * Math.min(1, dt * 5); cam.rotateZ(tilt); if (shake > 0) { cam.rotateX(Math.sin(T * 71) * shake * .012); cam.rotateZ(Math.sin(T * 57) * shake * .012); }
   const fov = lerp(56 + clamp(sp - 20, 0, 60) * .3 + kick * 7 + (sim.boostT > 0 ? 8 : sim.boost ? 4 : 0), 42, o); cam.fov += (fov - cam.fov) * (snap ? 1 : Math.min(1, dt * 5)); cam.updateProjectionMatrix(); snap = false; cam.updateMatrixWorld();
   env.sky.position.set(0, 0, 0); fx.update(dt, p, drift); snd.wind(playing ? sim.speed : 0, playing ? 1 : 0);
-  grade.uniforms.uV.value = (clamp((sp - 34) / 45, 0, 1) * .8 + kick * .4) * (1 - back); grade.uniforms.uF.value += ((state === 'over' ? .22 : chill * .8) - grade.uniforms.uF.value) * Math.min(1, dt * 3); grade.uniforms.uT.value = T % 7;
+  grade.uV.value = (clamp((sp - 34) / 45, 0, 1) * .8 + kick * .4) * (1 - back); grade.uF.value += ((state === 'over' ? .22 : chill * .8) - grade.uF.value) * Math.min(1, dt * 3); grade.uT.value = T % 7;
   if (playing) { $('score').textContent = Math.round(G.score).toLocaleString(); $('sub').textContent = `${Math.round(sim.s).toLocaleString()} m` + (flock.length ? `  ·  ×${mult()} flock` : ''); const g = clamp((sim.s - sim.frost) / WINTER.lead(sim.isle), 0, 1), w = (1 - g) * 100 + '%'; $('cold').style.width = w; $('flake').style.left = w; $('chase').classList.toggle('warn', g < .22); show('boost', G.bTot > 0); $('boost').classList.toggle('on', sim.boost); $('bnow').textContent = sim.boost ? 'Boost ' + secs(G.bNow) : ''; $('btot').textContent = 'Total boost ' + secs(G.bTot); [...$('dots').children].forEach((d, i) => d.classList.toggle('on', sim.boost || sim.streak > i)); }
   if (state === 'over') G.overT += dt;
-  if (draw) comp.render(dt);
+  if (draw) post.render(scene, cam);
 }
 let last = 0;
-function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; const dt = clamp(ms / 1000, .001, .05); if (state === 'pause') { comp.render(dt); return; } frame(dt);
-  if (T > 3 && quality.tick(ms)) { ratio = quality.r; size(); } }
+// ---- graphics readout, switched on from the pause screen
+let gaugeOn = false, gT = 0, gN = 0, gW = 0; try { gaugeOn = !!localStorage.lollopGauge; } catch {}
+function setGauge(on) { gaugeOn = on; show('gauge', on); $('gz').textContent = on ? 'Hide graphics info' : 'Show graphics info'; try { on ? localStorage.lollopGauge = 1 : localStorage.removeItem('lollopGauge'); } catch {} }
+$('gz').addEventListener('click', () => setGauge(!gaugeOn)); setGauge(gaugeOn);
+function gauge(ms) { show('gauge', gaugeOn && state !== 'menu' && gW > 0); if (!gaugeOn) return; gT += ms; gN++; gW = Math.max(gW, ms); if (gT < 1000) return;
+  const c = R.domElement; $('gauge').textContent = `${Math.round(gN * 1000 / gT)} fps · slowest ${Math.round(gW)} ms\n${c.width} × ${c.height} · ${Math.round(ratio / (devicePixelRatio || 1) * 100)}% sharp\nstep ${quality.k + 1} of ${quality.list.length}`; gT = gN = 0; gW = .1; }
+function loop(t) { requestAnimationFrame(loop); const ms = t - last; if (touch && ms < 12) return; last = t; // 60 a second is plenty, and keeps a phone cool
+  const dt = clamp(ms / 1000, .001, .05); if (state === 'pause') { post.render(scene, cam); return; } frame(dt);
+  if (T > 3 && quality.tick(ms)) size(); gauge(ms); }
 reset(7); wear(bird.who.id, false); frame(1 / 60); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700);
-window.lollop = { get sim() { return sim; }, get state() { return state; }, frame, cam, isles, play, R, get ratio() { return ratio; }, get G() { return G; }, get flock() { return flock; }, get bird() { return bird; } };
+window.lollop = { get sim() { return sim; }, get state() { return state; }, frame, cam, isles, play, R, get ratio() { return ratio; }, quality, post, size, scene, get G() { return G; }, get flock() { return flock; }, get bird() { return bird; } };
 if (auto) play(); requestAnimationFrame(loop);

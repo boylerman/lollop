@@ -3,6 +3,9 @@ import * as THREE from 'three';
 export const U = {
   uTime: { value: 0 }, uFrost: { value: -999 }, uBird: { value: new THREE.Vector3() }, uDeepC: { value: new THREE.Color('#1583bd') },
 };
+// Matte things need no highlights, so phones and tablets light them the simpler way.
+const LITE = matchMedia('(pointer:coarse)').matches;
+export const matte = o => { if (!LITE) return new THREE.MeshStandardMaterial(o); const { roughness, ...q } = o; return new THREE.MeshLambertMaterial(q); };
 const BEND = '0.00010';
 const original = THREE.ShaderChunk.project_vertex;
 // Shadows are cast in flat, unbent space.
@@ -27,7 +30,7 @@ float h21(vec2 p){ p=mod(p,512.); vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yz
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float cxf(float s){ return 38.*sin(s/310.)+22.*sin(s/173.+1.3); }
-float snowAt(vec3 w){ return smoothstep(0.,9.,uFrost+w.z+(vn(w.xz*.13)-.5)*22.); }
+float snowAt(vec3 w){ float k=uFrost+w.z; if(k<-11.) return 0.; if(k>20.) return 1.; return smoothstep(0.,9.,uFrost+w.z+(vn(w.xz*.13)-.5)*22.); }
 // The islands are sewn together like a quilt.
 vec3 quilt(vec2 su, vec3 g[4]){
   vec2 p=su+vec2(3.*sin(su.y*.11+su.x*.02),2.5*sin(su.x*.08));
